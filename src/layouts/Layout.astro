@@ -58,8 +58,18 @@ if (title) {
 	pageTitle = `${siteConfig.title} - ${siteConfig.subtitle}`;
 }
 
-const favicons: Favicon[] =
+const canonicalUrl = new URL(Astro.url.pathname, Astro.site).href;
+const pageDescription =
+	description?.trim() ||
+	(setOGTypeArticle ? pageTitle : siteConfig.description?.trim() || pageTitle);
+
+const configuredIcons: Favicon[] =
 	siteConfig.favicon.length > 0 ? siteConfig.favicon : defaultFavicons;
+const fallbackIcon =
+	configuredIcons.find((icon) => icon.theme === "light") || configuredIcons[0];
+const favicons = configuredIcons.some((icon) => !icon.theme)
+	? configuredIcons
+	: [{ ...fallbackIcon, theme: undefined }, ...configuredIcons];
 
 // const siteLang = siteConfig.lang.replace('_', '-')
 if (!lang) {
@@ -85,13 +95,14 @@ const bannerOffset =
 		<title>{pageTitle}</title>
 
 		<meta charset="UTF-8" />
-		<meta name="description" content={description || pageTitle}>
+		<meta name="description" content={pageDescription}>
+		<link rel="canonical" href={canonicalUrl}>
 		<meta name="author" content={profileConfig.name}>
 
 		<meta property="og:site_name" content={siteConfig.title}>
-		<meta property="og:url" content={Astro.url}>
+		<meta property="og:url" content={canonicalUrl}>
 		<meta property="og:title" content={pageTitle}>
-		<meta property="og:description" content={description || pageTitle}>
+		<meta property="og:description" content={pageDescription}>
 		{setOGTypeArticle ? (
         <meta property="og:type" content="article" />
         ) : (
@@ -99,9 +110,9 @@ const bannerOffset =
         )}
 
 		<meta name="twitter:card" content="summary_large_image">
-		<meta property="twitter:url" content={Astro.url}>
+		<meta name="twitter:url" content={canonicalUrl}>
 		<meta name="twitter:title" content={pageTitle}>
-		<meta name="twitter:description" content={description || pageTitle}>
+		<meta name="twitter:description" content={pageDescription}>
 
 		<meta name="viewport" content="width=device-width" />
 		<meta name="generator" content={Astro.generator} />
@@ -109,6 +120,7 @@ const bannerOffset =
 			<link rel="icon"
 				  href={favicon.src.startsWith('/') ? url(favicon.src) : favicon.src}
 				  sizes={favicon.sizes}
+				  type={favicon.type}
 				  media={favicon.theme && `(prefers-color-scheme: ${favicon.theme})`}
 			/>
 		))}
