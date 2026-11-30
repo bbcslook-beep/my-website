@@ -47,6 +47,88 @@ test("all URLs published before the Astro migration remain available", () => {
 	}
 });
 
+function readHead(file) {
+	const head = read(file).match(/<head\b[^>]*>([\s\S]*?)<\/head>/)?.[1];
+	assert.ok(head, `Missing head in ${file}`);
+	return head;
+}
+
+function metaContent(head, name) {
+	const tags = head.match(/<meta\b[^>]*>/g) ?? [];
+	const tag = tags.find(
+		(item) =>
+			item.includes(`name="${name}"`) || item.includes(`property="${name}"`),
+	);
+	assert.ok(tag, `Missing ${name} metadata`);
+	return tag.match(/\scontent="([^"]*)"/)?.[1];
+}
+
+test("canonical and social URLs identify each page on the primary site", () => {
+	const pages = readdirSync(root, { recursive: true }).filter(
+		(file) => path.basename(file) === "index.html",
+	);
+	assert.ok(pages.includes("index.html"));
+	for (const file of pages) {
+		const relativePath = file.replaceAll(path.sep, "/");
+		const head = readHead(relativePath);
+		const expected = new URL(
+			relativePath.replace(/index\.html$/, ""),
+			"https://bbcslook.top",
+		).href;
+		const canonical = head.match(/<link\b[^>]*\srel="canonical"[^>]*>/g) ?? [];
+		assert.equal(canonical.length, 1, file);
+		assert.equal(canonical[0].match(/\shref="([^"]+)"/)?.[1], expected, file);
+		assert.equal(metaContent(head, "og:url"), expected, file);
+		assert.equal(metaContent(head, "twitter:url"), expected, file);
+	}
+});
+
+test("the homepage has a site description and articles keep their own summaries", () => {
+	const home = readHead("index.html");
+	const description = metaContent(home, "description");
+	assert.ok(description?.trim(), "Missing homepage description");
+	assert.notEqual(description, home.match(/<title>(.*?)<\/title>/)?.[1]);
+	assert.equal(metaContent(home, "og:description"), description);
+	assert.equal(metaContent(home, "twitter:description"), description);
+
+	const articleHtml = read("posts/guide/hcia-06-dhcp-routing/index.html");
+	const article = readHead("posts/guide/hcia-06-dhcp-routing/index.html");
+	const articleTitle = article.match(/<title>(.*?)<\/title>/)?.[1];
+	const articleJsonLd = JSON.parse(
+		articleHtml.match(
+			/<script\b[^>]*\btype="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/,
+		)?.[1] ?? "{}",
+	);
+	const summary = metaContent(article, "description");
+	assert.equal(summary, articleJsonLd.description);
+	assert.notEqual(summary, articleTitle);
+	assert.notEqual(summary, articleJsonLd.headline);
+	assert.notEqual(summary, description);
+	assert.equal(metaContent(article, "og:description"), summary);
+	assert.equal(metaContent(article, "twitter:description"), summary);
+});
+
+test("the homepage offers a default favicon and both theme variants", () => {
+	const icons =
+		readHead("index.html").match(/<link\b[^>]*\srel="icon"[^>]*>/g) ?? [];
+	const fallback = icons.find((tag) => !/\smedia\b/.test(tag));
+	assert.ok(fallback, "Missing unconditional favicon");
+	assert.match(fallback, /\stype="image\/png"/);
+	for (const theme of ["light", "dark"]) {
+		assert.ok(
+			icons.some((tag) =>
+				tag.includes(`media="(prefers-color-scheme: ${theme})"`),
+			),
+			theme,
+		);
+	}
+	for (const icon of icons) {
+		const href = icon.match(/\shref="(\/[^"]+)"/)?.[1];
+		assert.ok(href, icon);
+		assert.ok(existsSync(new URL(href.slice(1), root)), href);
+	}
+});
+
 test("published article pages retain valid BlogPosting structured data", () => {
 	const articleRoutes = publishedRoutes.filter((route) =>
 		route.startsWith("/posts/"),

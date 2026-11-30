@@ -3,6 +3,7 @@ import type { AUTO_MODE, DARK_MODE, LIGHT_MODE } from "@constants/constants";
 export type SiteConfig = {
 	title: string;
 	subtitle: string;
+	description?: string;
 
 	lang:
 		| "en"
@@ -40,6 +41,7 @@ export type SiteConfig = {
 
 export type Favicon = {
 	src: string;
+	type?: string;
 	theme?: "light" | "dark";
 	sizes?: string;
 };
