@@ -26,11 +26,33 @@ test("appearance, wallpaper controls and article selection survive navigation", 
 	).toHaveLength(0);
 	await page.locator("#scheme-switch").click();
 	await expect(page.locator("html")).toHaveClass(/dark/);
-	await page.reload();
-	await expect(page.locator("html")).toHaveClass(/dark/);
+	// Keep the panel module pending while the server-rendered button is visible.
+	const { promise: releasePanel, resolve } = Promise.withResolvers();
+	await page.route(
+		"**/_astro/DisplaySettings.*.js",
+		async (route) => {
+			await releasePanel;
+			await route.continue();
+		},
+		{ times: 1 },
+	);
 	const settings = page.locator("#display-settings-switch");
+	const loadingPanel = page.waitForRequest("**/_astro/DisplaySettings.*.js");
+	await page.reload({ waitUntil: "domcontentloaded" });
+	await loadingPanel;
+	try {
+		await expect(page.locator("html")).toHaveClass(/dark/);
+		await expect(settings).toBeDisabled();
+	} finally {
+		resolve();
+	}
+	await expect(settings).toBeEnabled();
 	await settings.click();
-	await page.locator("#colorSlider").press("ArrowRight");
+	const slider = page.locator("#colorSlider");
+	await expect(slider).toBeVisible();
+	await slider.focus();
+	await expect(slider).toBeFocused();
+	await page.keyboard.press("ArrowRight");
 	await expect(page.locator("#hueValue")).toHaveText("255");
 	await page.getByRole("button", { name: "切页锁定" }).click();
 	await page.getByRole("button", { name: "换一张" }).click();

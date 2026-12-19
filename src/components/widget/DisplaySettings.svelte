@@ -10,12 +10,22 @@ const defaultHue = getDefaultHue();
 
 let wallpaper = { mode: "random", blur: 3, url: "", status: "", ready: false };
 let fixedUrl = "";
+let panel: HTMLDivElement;
 
 function update(detail: Record<string, unknown>) {
 	window.dispatchEvent(new CustomEvent("wallpaper:settings", { detail }));
 }
 
 onMount(() => {
+	// The navbar renders before this client-only panel is interactive.
+	const button = document.querySelector<HTMLButtonElement>(
+		"#display-settings-switch",
+	);
+	const toggle = () => panel.classList.toggle("float-panel-closed");
+	if (button) {
+		button.addEventListener("click", toggle);
+		button.disabled = false;
+	}
 	const sync = (event: Event) => {
 		const next = (event as CustomEvent<typeof wallpaper>).detail;
 		if (next.url !== wallpaper.url) fixedUrl = next.url;
@@ -23,7 +33,13 @@ onMount(() => {
 	};
 	window.addEventListener("wallpaper:state", sync);
 	update({ action: "query" });
-	return () => window.removeEventListener("wallpaper:state", sync);
+	return () => {
+		window.removeEventListener("wallpaper:state", sync);
+		if (button) {
+			button.disabled = true;
+			button.removeEventListener("click", toggle);
+		}
+	};
 });
 
 function resetHue() {
@@ -35,7 +51,7 @@ $: if (hue || hue === 0) {
 }
 </script>
 
-<div id="display-setting" class="float-panel float-panel-closed absolute transition-all w-80 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-7rem)] overflow-y-auto! right-4 px-4 py-4">
+<div id="display-setting" bind:this={panel} class="float-panel float-panel-closed absolute transition-all w-80 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-7rem)] overflow-y-auto! right-4 px-4 py-4">
     <div class="flex flex-row gap-2 mb-3 items-center justify-between">
         <div class="flex gap-2 font-bold text-lg text-neutral-900 dark:text-neutral-100 transition relative ml-3
             before:w-1 before:h-4 before:rounded-md before:bg-[var(--primary)]
