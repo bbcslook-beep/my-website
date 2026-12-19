@@ -2,48 +2,38 @@
 import { Icon } from "astro-icon/components";
 ---
 
-<!-- There can't be a filter on parent element, or it will break `fixed` -->
-<div class="back-to-top-wrapper hidden lg:block">
-    <div id="back-to-top-btn" class="back-to-top-btn hide flex items-center rounded-2xl overflow-hidden transition" onclick="backToTop()">
-        <button aria-label="Back to Top" class="btn-card h-[3.75rem] w-[3.75rem]">
-            <Icon name="material-symbols:keyboard-arrow-up-rounded" class="mx-auto"></Icon>
-        </button>
-    </div>
-</div>
+<button id="back-to-top-btn" type="button" aria-label="返回顶部" title="返回顶部"
+        class="btn-card hide">
+    <Icon name="material-symbols:keyboard-arrow-up-rounded" aria-hidden="true" />
+</button>
 
-<style lang="stylus">
-.back-to-top-wrapper
-    width: 3.75rem
-    height: 3.75rem
-    position: absolute
-    right: 0
-    top: 0
-    pointer-events: none
-
-.back-to-top-btn
-    color: var(--primary)
-    font-size: 2.25rem
-    font-weight: bold
-    border: none
-    position: fixed
-    bottom: 10rem
-    opacity: 1
-    cursor: pointer
-    transform: translateX(5rem)
-    pointer-events: auto
-    i
-        font-size: 1.75rem
-    &.hide
-        transform: translateX(5rem) scale(0.9)
-        opacity: 0
-        pointer-events: none
-    &:active
-      transform: translateX(5rem) scale(0.9)
-
+<style>
+    #back-to-top-btn {
+        position: fixed;
+        z-index: 40;
+        right: max(1rem, calc((100vw - var(--page-width)) / 2 - 4rem));
+        bottom: calc(1rem + env(safe-area-inset-bottom));
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: 1rem;
+        box-shadow: 0 3px 18px rgb(0 0 0 / .12);
+        border: 1px solid var(--line-divider);
+        color: var(--btn-content);
+        font-size: 1.8rem;
+    }
+    #back-to-top-btn.hide {
+        visibility: hidden;
+        opacity: 0;
+        pointer-events: none;
+    }
 </style>
 
-<script is:raw is:inline>
-function backToTop() {
-    window.scroll({ top: 0, behavior: 'smooth' });
-}
+<script>
+    const backToTop = document.getElementById("back-to-top-btn");
+    if (backToTop) {
+        backToTop.onclick = () => window.scrollTo({
+            top: 0,
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        });
+    }
 </script>

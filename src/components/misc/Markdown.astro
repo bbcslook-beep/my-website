@@ -7,37 +7,56 @@ interface Props {
 }
 const className = Astro.props.class;
 ---
-<div data-pagefind-body class={`prose dark:prose-invert prose-base max-w-none! custom-md ${className}`}>
-    <!--<div class="prose dark:prose-invert max-w-none custom-md">-->
-    <!--<div class="max-w-none custom-md">-->
+<blog-markdown data-pagefind-body class={`block prose dark:prose-invert prose-base max-w-none! custom-md ${className}`}>
     <slot/>
-</div>
+    <span class="sr-only" data-copy-status role="status"></span>
+</blog-markdown>
 
 <script>
-document.addEventListener("click", function (e: MouseEvent) {
-    const target = e.target as Element | null;
-    if (target && target.classList.contains("copy-btn")) {
-        const preEle = target.closest("pre");
-        const codeEle = preEle?.querySelector("code");
-        const code = Array.from(codeEle?.querySelectorAll(".code:not(summary *)") ?? [])
-            .map(el => el.textContent)
-            .map(t => t === "\n" ? "" : t)
-            .join("\n");
-        navigator.clipboard.writeText(code);
+    class BlogMarkdown extends HTMLElement {
+        private timers = new Map<HTMLButtonElement, number>();
 
-        const timeoutId = target.getAttribute("data-timeout-id");
-        if (timeoutId) {
-            clearTimeout(parseInt(timeoutId));
+        private copy = async (event: Event) => {
+            if (!(event.target instanceof Element)) return;
+            const button = event.target.closest<HTMLButtonElement>("button.copy-btn");
+            const code = button?.closest("pre")?.querySelector("code");
+            if (!button || !code || button.hasAttribute("aria-busy")) return;
+
+            const status = this.querySelector<HTMLElement>("[data-copy-status]")!;
+            const text = Array.from(code.querySelectorAll(".code:not(summary *)"))
+                .map(line => line.textContent === "\n" ? "" : line.textContent)
+                .join("\n");
+            clearTimeout(this.timers.get(button));
+            status.textContent = "";
+            button.setAttribute("aria-busy", "true");
+            try {
+                if (!text) throw new Error("Code block is empty");
+                await navigator.clipboard.writeText(text);
+                button.textContent = "已复制";
+                status.textContent = "代码已复制";
+            } catch {
+                button.textContent = "复制失败，请手动复制";
+                status.textContent = button.textContent;
+            } finally {
+                button.removeAttribute("aria-busy");
+            }
+            if (!this.isConnected) return;
+            this.timers.set(button, window.setTimeout(() => {
+                button.textContent = "";
+                this.timers.delete(button);
+            }, 2000));
+        };
+
+        connectedCallback() {
+            this.addEventListener("click", this.copy);
         }
 
-        target.classList.add("success");
-
-        // 设置新的timeout并保存ID到按钮的自定义属性中
-        const newTimeoutId = setTimeout(() => {
-            target.classList.remove("success");
-        }, 1000);
-
-        target.setAttribute("data-timeout-id", newTimeoutId.toString());
+        disconnectedCallback() {
+            this.removeEventListener("click", this.copy);
+            this.timers.forEach(timer => clearTimeout(timer));
+            this.timers.clear();
+        }
     }
-});
+
+    if (!customElements.get("blog-markdown")) customElements.define("blog-markdown", BlogMarkdown);
 </script>

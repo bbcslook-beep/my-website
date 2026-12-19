@@ -4,6 +4,7 @@ published: 2026-05-19
 description: 记录我的 Linux 命令行基础练习与操作笔记
 tags: [测试, Markdown, Linux]
 category: '技术笔记'
+series: { id: linux, order: 6 }
 draft: false
 ---
 

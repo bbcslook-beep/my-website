@@ -4,6 +4,7 @@ published: 2026-05-12
 description: 从零编织你的 Linux 知识网！结合系统理论与终端实战日志，全面解析文件创建、删除、高效编辑、系统 FHS 目录结构及批处理通配符。
 tags: [Linux, 系统管理, 终端实战, 避坑指南]
 category: '技术笔记'
+series: { id: linux, order: 2 }
 draft: false
 ---
 

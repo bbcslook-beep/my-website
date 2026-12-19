@@ -1,0 +1,31 @@
+name: Verify blog
+description: Check the source, build once, and test the static site in Chromium
+runs:
+  using: composite
+  steps:
+    - name: Setup pnpm
+      uses: pnpm/action-setup@d9184bf108216479bc5a137cc391f4d7b14c870b # v6.1.0
+    - name: Setup Node.js
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+    - name: Check code and content rendering
+      shell: bash
+      run: |
+        pnpm lint:ci --reporter=github
+        pnpm check
+        pnpm test:security
+    - name: Build and verify static site and search index
+      shell: bash
+      run: |
+        pnpm build
+        pnpm test:build
+    - name: Test desktop and mobile layouts
+      shell: bash
+      run: |
+        pnpm exec playwright install --with-deps --only-shell chromium
+        pnpm test:browser

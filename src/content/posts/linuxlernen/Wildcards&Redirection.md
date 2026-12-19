@@ -4,6 +4,7 @@ published: 2026-05-15
 description: 记录 Linux 基础命令中的通配符使用方法，以及标准输入输出重定向的原理与实战。
 tags: [Linux, 笔记, 基础命令, 终端]
 category: '技术笔记'
+series: { id: linux, order: 4 }
 draft: false
 ---
 

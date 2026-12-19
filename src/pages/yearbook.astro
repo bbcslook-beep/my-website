@@ -1,0 +1,115 @@
+---
+import { render } from "astro:content";
+import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { getSortedPosts } from "../utils/content-utils";
+import { formatDateToYYYYMMDD } from "../utils/date-utils";
+import { getCategoryUrl, getPostUrlBySlug, url } from "../utils/url-utils";
+
+const posts = await Promise.all(
+	(await getSortedPosts()).map(async (entry) => {
+		const { remarkPluginFrontmatter } = await render(entry);
+		return {
+			year: entry.data.published.getUTCFullYear(),
+			day: formatDateToYYYYMMDD(entry.data.published),
+			category: entry.data.category || "未分类",
+			words: Number(remarkPluginFrontmatter.words),
+			title: entry.data.title,
+			href: getPostUrlBySlug(entry.id),
+		};
+	}),
+);
+const years = Array.from(new Set(posts.map((p) => p.year))).map((year) => {
+	const entries = posts.filter((post) => post.year === year);
+	const byCategory = new Map<string, number>();
+	const days = new Map<string, typeof entries>();
+	for (const post of entries) {
+		byCategory.set(post.category, (byCategory.get(post.category) ?? 0) + 1);
+		days.set(post.day, [...(days.get(post.day) ?? []), post]);
+	}
+	const start = Date.UTC(year, 0, 1);
+	const length = (Date.UTC(year + 1, 0, 1) - start) / 86400000;
+	const offset = (new Date(start).getUTCDay() + 6) % 7;
+	const calendar = Array.from({ length }, (_, index) => {
+		const day = formatDateToYYYYMMDD(new Date(start + index * 86400000));
+		const daily = days.get(day) ?? [];
+		const words = daily.reduce((total, entry) => total + entry.words, 0);
+		return {
+			day,
+			entries: daily,
+			words,
+			level: !daily.length
+				? 0
+				: words < 1000
+					? 1
+					: words < 2500
+						? 2
+						: words < 4000
+							? 3
+							: 4,
+		};
+	});
+	const busiest = calendar.reduce((a, b) => (b.words > a.words ? b : a));
+	return {
+		year,
+		entries,
+		calendar,
+		offset,
+		active: days.size,
+		busiest,
+		words: entries.reduce((sum, p) => sum + p.words, 0),
+		categories: [...byCategory].sort((a, b) => b[1] - a[1]),
+	};
+});
+---
+<MainGridLayout title="写作年鉴" description="从日历上回看每年发布的文章、字数与主题。">
+  <section class="card-base px-6 py-8 md:px-9">
+    <div class="flex flex-wrap justify-between items-center gap-2">
+      <h1 class="text-2xl text-90 font-bold">写作年鉴</h1>
+      <a class="text-[var(--btn-content)] text-sm font-bold" href={url("/archive/")}>全部文章 →</a>
+    </div>
+    <p class="text-50 text-sm mt-2 mb-6">按文章发布日期统计，字数与正文页一致。</p>
+    {years.map((record,index) => (
+      <details open={index===0} class="border-t border-[var(--line-divider)] py-4" data-year={record.year}>
+        <summary class="cursor-pointer text-90 font-bold text-xl py-1">
+          {record.year} 年
+          <span class="text-50 font-normal float-right text-sm pt-1">{record.entries.length} 篇 · {record.words.toLocaleString("zh-CN")} 字</span>
+        </summary>
+        <div class="mt-6 mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-bold text-75">有 {record.active} 天发布了文章</h2>
+          <span class="flex items-center gap-1 text-50 text-xs">少 {[0,1,2,3,4].map(level=><span aria-hidden="true" class="square w-2.5" data-level={level}></span>)} 多</span>
+        </div>
+        <div class="grid grid-cols-12 text-50 text-xs mb-2">{Array.from({length:12},(_,i)=><span>{i+1}月</span>)}</div>
+        <div class="calendar" style={`grid-template-columns: repeat(${Math.ceil((record.offset+record.calendar.length)/7)}, minmax(0,1fr))`}>
+          {Array.from({length:record.offset},()=> <span></span>)}
+          {record.calendar.map(d=>d.entries.length ?
+            <a class="square" data-level={d.level} href={d.entries.length===1?d.entries[0].href:`#day-${d.day}`}
+              title={`${d.day} · ${d.words} 字 · ${d.entries.map(e=>e.title).join(" / ")}`} aria-label={`${d.day} 发布 ${d.entries.length} 篇，共 ${d.words} 字`}></a>
+            : <span class="square" data-level="0"></span>)}
+        </div>
+        <p class="text-50 text-sm mt-3">发布字数最多的一天是 {record.busiest.day}，共 {record.busiest.words.toLocaleString("zh-CN")} 字。</p>
+        <h2 class="text-90 font-bold mt-7 mb-4">分类分布</h2>
+        <ul class="space-y-3">{record.categories.map(([name,count])=>(
+          <li><a href={getCategoryUrl(name)} class="flex items-center gap-4 text-sm text-75 hover:text-[var(--btn-content)]">
+            <span class="w-20 truncate">{name}</span>
+            <span class="flex-1 rounded-full bg-[var(--btn-regular-bg)] h-2"><span class="block rounded-full h-full bg-[var(--primary)]" style={`width:${100*count/record.entries.length}%`}></span></span>
+            <span class="w-10 text-right tabular-nums">{count} 篇</span>
+          </a></li>
+        ))}</ul>
+        {record.calendar.filter(d=>d.entries.length>1).map(d=>
+          <div id={`day-${d.day}`} class="mt-6"><h3 class="text-90 font-bold">{d.day}</h3>
+            {d.entries.map(e=><a class="block text-sm py-1 text-[var(--btn-content)]" href={e.href}>{e.title}</a>)}
+          </div>)}
+      </details>
+    ))}
+  </section>
+</MainGridLayout>
+
+<style>
+  .calendar { display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,auto); gap:clamp(1px, .22vw, 4px); }
+  .square { display:block; aspect-ratio:1; border-radius:25%; background:var(--btn-regular-bg); }
+  .square[data-level="1"] { background:color-mix(in oklab,var(--primary) 40%,var(--card-bg)); }
+  .square[data-level="2"] { background:color-mix(in oklab,var(--primary) 70%,var(--card-bg)); }
+  .square[data-level="3"] { background:var(--primary); }
+  .square[data-level="4"] { background:oklch(.50 .18 var(--hue)); }
+  a.square:is(:hover,:focus-visible) { outline:2px solid var(--btn-content); outline-offset:1px; }
+</style>

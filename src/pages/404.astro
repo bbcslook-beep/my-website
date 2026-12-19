@@ -1,0 +1,22 @@
+---
+import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { getSortedPosts } from "../utils/content-utils";
+import { getPostUrlBySlug, url } from "../utils/url-utils";
+
+const recent = (await getSortedPosts()).slice(0, 3);
+---
+<MainGridLayout title="未找到页面" description="这个地址没有对应的文章，可以试试站内搜索或查看最新文章。">
+  <meta slot="head" name="robots" content="noindex" />
+  <section class="card-base px-6 py-8 md:px-10">
+    <p class="text-6xl font-bold text-[var(--primary)] tracking-tight">404</p>
+    <h1 class="text-90 text-2xl font-bold my-4">找不到这个页面</h1>
+    <p class="text-75">可以搜索文章标题，或按主题浏览学习笔记。</p>
+    <div class="flex gap-2 flex-wrap my-6">
+      <button data-open-search type="button" class="btn-regular rounded-xl px-5 py-3 font-bold">搜索文章</button>
+      <a href={url("/series/")} class="btn-plain rounded-xl px-3 py-3">学习专题</a>
+      <a href={url("/")} class="btn-plain rounded-xl px-3 py-3">回到首页</a>
+    </div>
+    <h2 class="font-bold text-90 text-lg border-t pt-6 mb-2 border-[var(--line-divider)]">最近更新</h2>
+    <ul>{recent.map(post=><li><a class="block py-2 text-75 hover:text-[var(--btn-content)]" href={getPostUrlBySlug(post.id)}>{post.data.title}</a></li>)}</ul>
+  </section>
+</MainGridLayout>

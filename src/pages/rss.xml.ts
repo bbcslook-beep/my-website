@@ -1,12 +1,11 @@
+import { render } from "astro:content";
 import rss from "@astrojs/rss";
 import { getSortedPosts } from "@utils/content-utils";
-import { url } from "@utils/url-utils";
+import { getPostUrlBySlug } from "@utils/url-utils";
 import type { APIContext } from "astro";
-import MarkdownIt from "markdown-it";
+import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import sanitizeHtml from "sanitize-html";
 import { siteConfig } from "@/config";
-
-const parser = new MarkdownIt();
 
 function stripInvalidXmlChars(str: string): string {
 	return str.replace(
@@ -16,27 +15,70 @@ function stripInvalidXmlChars(str: string): string {
 	);
 }
 
+function feedContent(html: string, article: URL) {
+	const resolveLink: sanitizeHtml.Transformer = (tagName, attribs) => {
+		const attr = tagName === "img" ? "src" : "href";
+		const value = attribs[attr];
+		if (value && URL.canParse(value, article)) {
+			return {
+				tagName,
+				attribs: { ...attribs, [attr]: new URL(value, article).href },
+			};
+		}
+		return { tagName, attribs: { ...attribs, [attr]: "" } };
+	};
+
+	const content = sanitizeHtml(stripInvalidXmlChars(html), {
+		allowedTags: [...sanitizeHtml.defaults.allowedTags, "img"],
+		allowedAttributes: {
+			a: ["href", "title"],
+			img: ["src", "alt", "title", "width", "height"],
+		},
+		allowedClasses: {
+			a: ["anchor"],
+			div: ["gutter", "ec-line"],
+			span: ["katex-mathml"],
+		},
+		transformTags: { a: resolveLink, img: resolveLink },
+		exclusiveFilter({ tag, attribs }) {
+			// Remove heading shortcuts, line numbers and the duplicate math fallback.
+			if (["anchor", "gutter", "katex-mathml"].includes(attribs.class)) {
+				return true;
+			}
+			if (tag === "span" || (tag === "div" && !attribs.class)) {
+				return "excludeTag";
+			}
+			return false;
+		},
+	});
+	// Expressive Code uses one div per line. Feed readers need literal newlines.
+	return content.replace(/<div class="ec-line">([\s\S]*?)<\/div>/g, "$1\n");
+}
+
 export async function GET(context: APIContext) {
 	const blog = await getSortedPosts();
-
-	return rss({
-		title: siteConfig.title,
-		description: siteConfig.subtitle || "No description",
-		site: context.site ?? "https://fuwari.vercel.app",
-		items: blog.map((post) => {
-			const content =
-				typeof post.body === "string" ? post.body : String(post.body || "");
-			const cleanedContent = stripInvalidXmlChars(content);
+	const container = await AstroContainer.create();
+	const site = context.site ?? context.url.origin;
+	const items = await Promise.all(
+		blog.map(async (post) => {
+			const link = new URL(getPostUrlBySlug(post.id), site);
+			const { Content } = await render(post);
+			const html = await container.renderToString(Content);
 			return {
 				title: post.data.title,
 				pubDate: post.data.published,
-				description: post.data.description || "",
-				link: url(`/posts/${post.id}/`),
-				content: sanitizeHtml(parser.render(cleanedContent), {
-					allowedTags: sanitizeHtml.defaults.allowedTags.concat(["img"]),
-				}),
+				description: post.data.description,
+				link: link.href,
+				content: feedContent(html, link),
 			};
 		}),
-		customData: `<language>${siteConfig.lang}</language>`,
+	);
+
+	return rss({
+		title: siteConfig.title,
+		description: siteConfig.description || siteConfig.subtitle,
+		site,
+		items,
+		customData: `<language>${siteConfig.lang.replace("_", "-")}</language>`,
 	});
 }

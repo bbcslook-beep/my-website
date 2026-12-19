@@ -1,0 +1,195 @@
+---
+import { Icon } from "astro-icon/components";
+---
+
+<div id="reading-tools" hidden data-pagefind-ignore>
+    <div id="reading-progress" role="progressbar" aria-label="阅读进度" aria-valuenow="0"></div>
+    <div class="reading-actions">
+        <button type="button" id="reading-resume" hidden></button>
+        <button type="button" id="reading-open" aria-controls="reading-panel"
+                aria-haspopup="dialog" aria-label="文章目录与阅读设置" title="文章目录与阅读设置">
+            <Icon name="material-symbols:menu-book-rounded" aria-hidden="true" />
+            <span>目录</span>
+        </button>
+    </div>
+
+    <dialog id="reading-panel" aria-labelledby="reading-title">
+        <div class="reading-sheet">
+            <div class="flex items-center justify-between">
+                <h2 id="reading-title" class="font-bold text-lg">阅读设置</h2>
+                <button type="button" id="reading-close" class="btn-plain rounded-lg w-11 h-11" aria-label="关闭阅读设置">
+                    <Icon name="material-symbols:close-rounded" class="text-xl" aria-hidden="true" />
+                </button>
+            </div>
+
+            <form id="reading-options">
+                <div class="reading-control">
+                    <label for="reading-size">字号</label>
+                    <input id="reading-size" type="range" min="14" max="22" step="1" value="16" />
+                    <output for="reading-size">16 px</output>
+                </div>
+                <div class="reading-control">
+                    <label for="reading-spacing">行距</label>
+                    <input id="reading-spacing" type="range" min="1.4" max="2.4" step="0.05" value="1.75" />
+                    <output for="reading-spacing">1.75</output>
+                </div>
+                <div class="flex items-center justify-between">
+                    <label class="flex items-center gap-2 cursor-pointer min-h-11">
+                        <input type="checkbox" id="reading-focus" />
+                        专注阅读
+                    </label>
+                    <button type="reset" class="btn-plain text-sm min-h-11 rounded-lg px-2">恢复默认</button>
+                </div>
+            </form>
+
+            <nav aria-label="本篇目录" id="reading-outline" hidden>
+                <h3 class="font-bold text-base py-2">文章目录</h3>
+                <div id="reading-links"></div>
+            </nav>
+        </div>
+    </dialog>
+</div>
+
+<style>
+    #reading-progress {
+        position: fixed;
+        inset: 0 0 auto;
+        z-index: 60;
+        height: 3px;
+        pointer-events: none;
+        transform: scaleX(0);
+        transform-origin: left;
+        background: var(--primary);
+    }
+    .reading-actions {
+        position: fixed;
+        z-index: 42;
+        bottom: calc(4.25rem + env(safe-area-inset-bottom));
+        right: max(1rem, calc((100vw - var(--page-width)) / 2 - 4rem));
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+    }
+    .reading-actions button {
+        border-radius: 1rem;
+        background: var(--card-bg);
+        color: var(--btn-content);
+        border: 1px solid var(--line-divider);
+        box-shadow: 0 3px 18px rgb(0 0 0 / .12);
+    }
+    .reading-actions button:hover {
+        background: var(--btn-card-bg-hover);
+    }
+    #reading-open {
+        display: grid;
+        justify-items: center;
+        width: 2.75rem;
+        padding: .5rem 0;
+        font-size: 1.25rem;
+        gap: .125rem;
+    }
+    #reading-open span {
+        font-size: .75rem;
+        font-weight: 600;
+    }
+    #reading-resume {
+        padding: .625rem 1rem;
+        min-height: 2.75rem;
+        font-size: .875rem;
+    }
+    #reading-panel {
+        position: fixed;
+        inset: auto max(1rem, calc((100vw - var(--page-width)) / 2 - 4rem)) calc(1rem + env(safe-area-inset-bottom)) auto;
+        width: min(23rem, calc(100vw - 2rem));
+        max-width: none;
+        margin: 0;
+        border-radius: var(--radius-large);
+        background: var(--float-panel-bg);
+        box-shadow: 0 8px 44px rgb(0 0 0 / .2);
+        overscroll-behavior: contain;
+    }
+    #reading-panel::backdrop {
+        background: rgb(0 0 0 / .28);
+    }
+    .reading-sheet {
+        display: flex;
+        flex-direction: column;
+        padding: .625rem 1.125rem 1rem;
+        max-height: min(42rem, 85dvh);
+        color: #262626;
+    }
+    :global(.dark) .reading-sheet {
+        color: #f5f5f5;
+    }
+    #reading-options {
+        font-size: .9rem;
+    }
+    .reading-control {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) 3rem;
+        gap: 1rem;
+        align-items: center;
+    }
+    #reading-options input {
+        width: 100%;
+        height: 2.5rem;
+        cursor: pointer;
+        accent-color: var(--btn-content);
+    }
+    #reading-options input[type="checkbox"] {
+        width: 1rem;
+        height: 1rem;
+    }
+    output {
+        font-variant-numeric: tabular-nums;
+        color: var(--btn-content);
+        text-align: right;
+    }
+    #reading-outline:not([hidden]) {
+        border-top: 1px solid var(--line-divider);
+        display: flex;
+        flex-direction: column;
+        min-height: 7rem;
+    }
+    #reading-links {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+    }
+    #reading-links :global(a) {
+        min-height: 2.75rem;
+        align-items: center;
+    }
+    #reading-links :global(a:not([aria-current]) > :last-child) {
+        color: inherit;
+    }
+</style>
+
+<style is:global>
+    #post-container .markdown-content {
+        font-size: var(--reading-size, 16px);
+        line-height: var(--reading-spacing, 1.75);
+    }
+    .reading-focus #sidebar,
+    .reading-focus #toc-wrapper,
+    .reading-focus body:not(.bg-view-mode) #my-custom-bg {
+        display: none;
+    }
+    .reading-focus #main-grid {
+        grid-template-columns: minmax(0, 1fr);
+        max-width: 52rem;
+    }
+    .reading-focus #main-grid > * {
+        grid-column: 1;
+    }
+</style>
+
+<script>
+    import { initReadingTools } from "../scripts/reading-tools";
+
+    const tools = document.getElementById("reading-tools");
+    if (tools && !tools.dataset.initialized) {
+        tools.dataset.initialized = "true";
+        initReadingTools(tools);
+    }
+</script>

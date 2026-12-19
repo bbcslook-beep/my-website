@@ -38,6 +38,7 @@ export const siteConfig: SiteConfig = {
 export const navBarConfig: NavBarConfig = {
 	links: [
 		LinkPreset.Home,
+		{ name: "专题", url: "/series/" },
 		LinkPreset.Archive,
 		LinkPreset.About,
 		{

@@ -34,21 +34,27 @@
 
 ## ✨ 这个下游版本有什么特色？
 
+### 📚 学习专题与续读
+
+从导航栏的「专题」进入 HCIA 网络学习或 Linux 实战笔记。专题按文章里的 `series.order` 排序，目录会标出已读章节，也可以接着上次没读完的地方继续。文章右下角的「目录」可以跳转章节、调整字号和行距，或开启专注阅读。阅读进度和设置保存在当前浏览器，切换域名后分别记录。
+
+页脚的「写作年鉴」按发布日期汇总每年的篇数、字数和分类，点击日历中有颜色的日期即可回看文章。构建时还会为每篇文章生成 1200 × 630 的 PNG 分享图。写作和配置步骤见[中文使用说明](docs/README.zh-CN.md)。
+
 ### 🖼️ 随机壁纸与赏图模式
 
-页面通过独立图片接口加载背景，阅读时使用模糊和透明效果。背景加载完成后，**双击页面非交互区域**即可隐藏阅读界面、查看清晰壁纸；点击退出区域或按 **Esc** 返回。
+点导航栏的调色盘，在「壁纸」里调节模糊度、换一张图或设置固定的 HTTPS 图片地址。「切页锁定」会在站内切页时保留当前图片，「省流」会关闭背景图片请求。首次访问时，如果浏览器报告已开启节省流量，默认使用省流模式。
 
-赏图模式会暂时停用隐藏界面的交互，退出时恢复焦点；站内导航时也会退出赏图状态。实现集中在 [WallpaperViewer.astro](src/components/WallpaperViewer.astro)，方便单独研究或替换图片来源。
+背景加载完成后，可点「赏图」或**双击正文外的空白处**查看清晰壁纸。点击画面或按 **Esc** 返回。双击正文不会触发赏图，选中文字或开启专注阅读时也会停用双击入口。
 
 ### 📶 多线路切换面板
 
-侧边栏提供多个访问入口，显示浏览器请求耗时，并高亮当前线路。本地开发时额外显示开发服务器入口，便于调试。线路列表集中在 [NetworkStatus.astro](src/components/widget/NetworkStatus.astro)。
+侧边栏高亮当前线路，切换时在新标签页打开相同路径，并保留筛选参数与章节锚点。本地开发时额外显示开发服务器入口。
 
-面板数值用于辅助选择线路：它测量的是浏览器请求耗时，会受网络、连接建立等因素影响；跨域请求使用 `no-cors`，不能据此判断目标页面的 HTTP 状态，也不等同于服务器可用率监控。
+面板进入视口后才请求各线路的 `/ping.txt`，4 秒超时，成功测得的数值在当前标签页缓存 5 分钟。显示的毫秒数是浏览器请求耗时，受网络和连接建立等因素影响。跨域请求使用 `no-cors`，无法据此判断目标页面的 HTTP 状态。查看长期可用率请用导航栏的「状态」。
 
 ### 💬 评论、统计和状态入口
 
-- **Giscus 评论**：文章下方接入 GitHub Discussions，按文章路径关联讨论，并同步明暗主题。配置位于 [Comment.astro](src/components/Comment.astro)。
+- **Giscus 评论**在接近文章底部时加载，按文章路径关联 GitHub Discussions，并同步明暗主题。配置位于 [Comment.astro](src/components/Comment.astro)。
 - **自建 Umami 统计**：页面接入独立部署的统计服务，导航栏提供统计页面入口。
 - **UptimeRobot 状态页**：导航栏提供独立监控页面的访问入口，与侧边栏的浏览器线路检测各司其职。
 
@@ -63,7 +69,8 @@
 | 框架与样式迁移 | 已迁移到 Astro 7、Svelte 5、Tailwind CSS 4，保留现有文章地址与主题体验 |
 | 开发环境一致性 | Node.js 与 pnpm 版本由仓库声明，本地、CI 和部署按同一套要求安装 |
 | 代码检查 | 使用 Biome 2.5.15 和 Astro 检查，PR 自动验证 |
-| 内容回归 | 检查已有文章地址、RSS 链接、搜索索引、静态资源及数学公式 |
+| 内容回归 | 检查文章地址、内链、RSS 正文、搜索结果、专题顺序、年鉴、分享图和数学公式 |
+| 浏览器回归 | Playwright 在桌面与手机视口检查搜索、续读、目录、壁纸及线路切换等交互 |
 | 部署前验证 | PR 提供预览；合并后发布到 Cloudflare Pages、Vercel 和服务器线路 |
 | 后续更新 | Dependabot 提交依赖更新 PR，大版本迁移及上游改动单独评估 |
 
@@ -92,10 +99,10 @@ Fuwari 提供了本站的主题基础。这里延续了卡片布局、明暗模�
 
 ### 🔄 CI/CD 工作流
 
-1. **开发**：从最新 `main` 创建工作分支，在本地编辑并用 `pnpm dev` 预览。
-2. **提交 PR**：推送工作分支，向 `main` 提交 PR。GitHub Actions 执行代码质量检查、类型检查、构建和产物回归检查；Cloudflare Pages 与 Vercel 提供预览部署。
-3. **验证并合并**：检查通过后，确认预览中的文章、搜索、移动端和明暗主题，再合并到 `main`。
-4. **正式部署**：Cloudflare Pages、Vercel 自动更新；`Deploy to Server` 工作流在重新检查和构建后，通过 SSH 同步静态产物到服务器。
+1. 从最新 `main` 创建工作分支，在本地编辑并用 `pnpm dev` 预览。
+2. 向 `main` 提交 PR 后，[Build and Check](.github/workflows/build.yml) 调用 [Verify blog](.github/actions/verify/action.yml) 检查源码、构建产物和浏览器交互。Cloudflare Pages 与 Vercel 提供预览部署。
+3. 检查通过后，确认预览中的文章、搜索、移动端和明暗主题，再合并到 `main`。
+4. Cloudflare Pages 和 Vercel 自动更新。[Deploy to Server](.github/workflows/deploy.yml) 再次运行同一套验证，通过后用 SSH 同步静态产物到服务器。
 
 维护流程见 [贡献指南](CONTRIBUTING.md)，文章写作见 [中文使用说明](docs/README.zh-CN.md)，环境变更与已知限制见 [2026-10 升级记录](docs/environment-upgrade-2026-10.md)。
 
@@ -120,8 +127,10 @@ Fuwari 提供了本站的主题基础。这里延续了卡片布局、明暗模�
 | --- | --- |
 | 标题、导航、头像、社交链接、主题色 | [src/config.ts](src/config.ts) |
 | 正式域名、构建集成与 Markdown 处理 | [astro.config.mjs](astro.config.mjs) |
-| 线路名称与访问地址 | [NetworkStatus.astro](src/components/widget/NetworkStatus.astro) |
-| 背景图片接口与赏图交互 | [WallpaperViewer.astro](src/components/WallpaperViewer.astro) |
+| 专题配置与章节排序 | [series.ts](src/constants/series.ts) / [章节与推荐逻辑](src/utils/series.ts) |
+| 分享图排版 | [share-card.mjs](src/utils/share-card.mjs) |
+| 线路名称、访问地址与测速 | [NetworkStatus.astro](src/components/widget/NetworkStatus.astro) / [network-status.ts](src/utils/network-status.ts) |
+| 壁纸设置、图片接口与赏图交互 | [DisplaySettings.svelte](src/components/widget/DisplaySettings.svelte) / [WallpaperViewer.astro](src/components/WallpaperViewer.astro) |
 | 评论仓库与 Discussions 分类 | [Comment.astro](src/components/Comment.astro) |
 | Umami 脚本地址与站点 ID | [MainGridLayout.astro](src/layouts/MainGridLayout.astro) |
 | 页脚署名与备案信息 | [Footer.astro](src/components/Footer.astro) |
@@ -141,7 +150,7 @@ src/
 ├── plugins/          # Markdown 与代码块扩展
 ├── styles/           # Tailwind 4 入口、主题变量和扩展样式
 └── config.ts         # 站点与个人资料配置
-tests/                # 构建产物回归检查
+tests/                # 构建产物、脚本安全和浏览器回归检查
 docs/                 # 使用说明、升级与迁移记录
 .github/              # 自动检查、部署与依赖更新配置
 ```
@@ -168,18 +177,20 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-提交前运行：
+开发服务器只显示搜索提示。要测试真实搜索，先运行 `pnpm build`，再运行 `pnpm preview`。按 `/` 输入关键词，用方向键选择结果，按 Enter 打开。
+
+提交前可按以下顺序验证。首次使用 Playwright 且本机没有可用浏览器时，先运行 `pnpm exec playwright install --only-shell chromium`。
 
 ```bash
-pnpm check
-pnpm format
 pnpm lint:ci
+pnpm check
 pnpm test:security
 pnpm build
 pnpm test:build
+pnpm test:browser
 ```
 
-`pnpm test:security` 验证结构化数据和 GitHub 卡片的脚本输出安全。`pnpm build` 同时生成静态页面和 Pagefind 搜索索引。构建回归检查会验证已有文章地址、RSS、搜索索引和静态资源；现有文章地址保存在 `tests/fixtures/published-routes.json`，只有主动删除或重定向文章时才应调整该清单。
+`pnpm build` 生成静态页面、分享图和 Pagefind 搜索索引。两项构建后测试都依赖最新的 `dist/`，浏览器测试会自行启动预览服务。已发布地址保存在 [published-routes.json](tests/fixtures/published-routes.json)，新增文章时保留历史记录。验证范围与环境说明见[贡献指南](CONTRIBUTING.md)。
 
 ### 部署环境
 

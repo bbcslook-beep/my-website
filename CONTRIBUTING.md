@@ -12,25 +12,30 @@
 
 ## 提交前验证
 
-源码、配置或依赖变更运行：
+源码、配置或依赖变更可按以下顺序验证。首次运行浏览器测试时，可用 `pnpm exec playwright install --only-shell chromium` 安装无头 Chromium。Windows 上的 [Playwright 配置](playwright.config.mjs) 会优先使用默认路径下的 Chrome，也可通过 `PLAYWRIGHT_CHANNEL` 指定浏览器通道。
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm check
-pnpm format
 pnpm lint:ci
+pnpm check
 pnpm test:security
 pnpm build
 pnpm test:build
+pnpm test:browser
 ```
 
-`pnpm format` 会修改源文件，提交前需检查差异。纯文档变更检查内容、相对链接和命令是否与仓库一致；PR 的自动检查仍会执行。
+`pnpm lint:ci` 只做检查。需要自动格式化时再运行 `pnpm format`，提交前检查差异。纯文档变更可核对内容、相对链接和命令，PR 的自动检查仍会执行。
 
-`pnpm build` 同时生成页面和 Pagefind 搜索索引，`pnpm test:build` 需要先有构建产物。依赖变更应同步提交 `pnpm-lock.yaml` 并检查 `pnpm audit`；兼容覆盖的原因记录在 [环境升级说明](docs/environment-upgrade-2026-10.md)，后续审计结果见 [Tailwind 4 迁移说明](docs/tailwind-4-migration.md)。
+`pnpm build` 生成静态页面、分享图和 Pagefind 索引。检查搜索时用 `pnpm preview` 查看最新构建。`pnpm test:build` 读取 `dist/`，检查内链、RSS、搜索结果、专题导航、年鉴和分享图等。`pnpm test:browser` 会自行在 `127.0.0.1:4386` 启动预览，运行 [tests/browser/](tests/browser/) 中的桌面与手机视口测试。测试会拦截外部请求，线上服务仍需另外核对。
+
+[PR 检查](.github/workflows/build.yml)和 [main 分支服务器部署](.github/workflows/deploy.yml)都调用 [Verify blog](.github/actions/verify/action.yml)。调整自动验证步骤时，修改这个共用入口。
+
+依赖变更应同步提交 `pnpm-lock.yaml` 并检查 `pnpm audit`。兼容覆盖的原因记录在[环境升级说明](docs/environment-upgrade-2026-10.md)，后续审计结果见 [Tailwind 4 迁移说明](docs/tailwind-4-migration.md)。
 
 ## 内容和兼容性
 
 - 文章位于 `src/content/posts/`，站点配置位于 `src/config.ts`，内容集合定义位于 `src/content.config.ts`。
+- 专题文章用 `series.id` 关联 [seriesInfo](src/constants/series.ts)，用专题内唯一的正整数 `series.order` 排序。新增章节时核对专题目录和前后节链接。字段示例见[中文使用说明](docs/README.zh-CN.md)。
 - `tests/fixtures/published-routes.json` 保存已发布 URL。新增文章无需删除原有记录；删除或调整已有 URL 时，需明确处理重定向并同步检查清单。
 - 合并前核对预览中的文章、封面、RSS 和搜索。外部评论、统计和图片服务需要联网验证。
 - 上游 PR 先评估与本仓库定制功能的兼容性，再单独引入和验证。

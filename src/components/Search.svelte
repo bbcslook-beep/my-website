@@ -1,198 +1,282 @@
 <script lang="ts">
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
-import Icon from "@iconify/svelte";
 import { url } from "@utils/url-utils.ts";
-import { onMount } from "svelte";
-import type { SearchResult } from "@/global";
+import { flushSync, onMount } from "svelte";
+import type { Pagefind, SearchHit, SearchResult } from "@/global";
 
-let keywordDesktop = "";
-let keywordMobile = "";
-let result: SearchResult[] = [];
-let isSearching = false;
-let pagefindLoaded = false;
-let initialized = false;
+const pageSize = 8;
+const scriptUrl = url("/pagefind/pagefind.js");
+type SearchSession = { client: Promise<Pagefind>; active: number };
+let engine: SearchSession | undefined;
+let importAttempt = 0;
+let timer: ReturnType<typeof setTimeout>;
+let generation = 0;
+let opener: HTMLElement | null = null;
+let desktopBar: HTMLDivElement;
+let panel: HTMLDivElement;
+let open = $state(false);
+let keyword = $state("");
+let pending = $state(false);
+let failed = $state(false);
+let hits = $state.raw<SearchHit[]>([]);
+let results = $state.raw<SearchResult[]>([]);
 
-const fakeResult: SearchResult[] = [
-	{
-		url: url("/"),
-		meta: {
-			title: "This Is a Fake Search Result",
-		},
-		excerpt:
-			"Because the search cannot work in the <mark>dev</mark> environment.",
-	},
-	{
-		url: url("/"),
-		meta: {
-			title: "If You Want to Test the Search",
-		},
-		excerpt: "Try running <mark>npm build && npm preview</mark> instead.",
-	},
-];
+async function loadEngine(): Promise<Pagefind> {
+	// Browsers can cache a failed module fetch. Change its URL only after an import failure.
+	const src = importAttempt ? `${scriptUrl}?retry=${importAttempt}` : scriptUrl;
+	const module = await import(/* @vite-ignore */ src).catch((error) => {
+		importAttempt++;
+		throw error;
+	});
+	return module.createInstance({ excerptLength: 20 });
+}
 
-const togglePanel = () => {
-	const panel = document.getElementById("search-panel");
-	panel?.classList.toggle("float-panel-closed");
-};
+function disposeIfIdle(session: SearchSession) {
+	if (session === engine || session.active > 0) return;
+	void session.client
+		.then((client) => client.destroy())
+		.catch(() => {
+			// A failed import has no instance to release.
+		});
+}
 
-const setPanelVisibility = (show: boolean, isDesktop: boolean): void => {
-	const panel = document.getElementById("search-panel");
-	if (!panel || !isDesktop) return;
+function reset() {
+	// Pagefind requests cannot be aborted. Ignore late search and excerpt results.
+	++generation;
+	clearTimeout(timer);
+	pending = false;
+	failed = false;
+	hits = [];
+	results = [];
+}
 
-	if (show) {
-		panel.classList.remove("float-panel-closed");
-	} else {
-		panel.classList.add("float-panel-closed");
-	}
-};
-
-const search = async (keyword: string, isDesktop: boolean): Promise<void> => {
-	if (!keyword) {
-		setPanelVisibility(false, isDesktop);
-		result = [];
-		return;
-	}
-
-	if (!initialized) {
-		return;
-	}
-
-	isSearching = true;
-
+async function loadResults(query: string, id: number) {
+	pending = true;
+	failed = false;
+	engine ??= { client: loadEngine(), active: 0 };
+	const session = engine;
+	session.active++;
 	try {
-		let searchResults: SearchResult[] = [];
-
-		if (import.meta.env.PROD && pagefindLoaded && window.pagefind) {
-			const response = await window.pagefind.search(keyword);
-			searchResults = await Promise.all(
-				response.results.map((item) => item.data()),
-			);
-		} else if (import.meta.env.DEV) {
-			searchResults = fakeResult;
-		} else {
-			searchResults = [];
-			console.error("Pagefind is not available in production environment.");
+		const pagefind = await session.client;
+		if (id !== generation) return;
+		if (!hits.length) {
+			const response = await pagefind.search(query);
+			if (id !== generation) return;
+			hits = response.results;
 		}
-
-		result = searchResults;
-		setPanelVisibility(result.length > 0, isDesktop);
+		const batch = hits.slice(results.length, results.length + pageSize);
+		const details = await Promise.all(batch.map((hit) => hit.data()));
+		if (id === generation) results = [...results, ...details];
 	} catch (error) {
-		console.error("Search error:", error);
-		result = [];
-		setPanelVisibility(false, isDesktop);
+		if (id !== generation) {
+			// Clearing the field during a failed first load must not cache a rejected promise.
+			if (session === engine && session.active === 1 && !hits.length) {
+				engine = undefined;
+			}
+			return;
+		}
+		// Pagefind retains init errors and fragment handles per instance.
+		// Wait for explicit retry or a new query before creating its replacement.
+		engine = undefined;
+		hits = [];
+		results = [];
+		failed = true;
+		console.error("搜索索引加载失败", error);
 	} finally {
-		isSearching = false;
+		session.active--;
+		disposeIfIdle(session);
+		if (id === generation) pending = false;
 	}
-};
+}
+
+function updateSearch(value: string) {
+	reset();
+	keyword = value;
+	panel.scrollTop = 0;
+	const query = value.trim();
+	if (!query) {
+		open = !desktopBar.offsetWidth;
+		return;
+	}
+	open = true;
+	if (import.meta.env.DEV) return;
+	pending = true;
+	const id = generation;
+	timer = setTimeout(() => loadResults(query, id), 180);
+}
+
+function visibleInput() {
+	return (desktopBar.offsetWidth ? desktopBar : panel).querySelector("input");
+}
+
+function showSearch(trigger: HTMLElement | null) {
+	opener = trigger;
+	// Focus inside the original user gesture, including on mobile Safari.
+	flushSync(() => {
+		open = true;
+	});
+	visibleInput()?.focus();
+}
+
+function closeSearch(restoreFocus = false) {
+	reset();
+	open = false;
+	keyword = "";
+	if (restoreFocus) (opener ?? visibleInput())?.focus();
+	opener = null;
+}
+
+function outside(event: Event) {
+	const target = event.target;
+	if (!(target instanceof Element)) return;
+	const trigger = target.closest<HTMLElement>("[data-open-search]");
+	if (trigger && event.type === "click") {
+		showSearch(trigger);
+	} else if (
+		open &&
+		// The retry/load-more button may already be detached by the time the
+		// click bubbles to document. Its event path still includes the panel.
+		!event.composedPath().includes(panel) &&
+		!target.closest("#search-switch, #search-bar")
+	) {
+		closeSearch();
+	}
+}
+
+function handleKey(event: KeyboardEvent) {
+	if (event.isComposing || event.defaultPrevented) return;
+	const target = event.target;
+	if (!(target instanceof HTMLElement)) return;
+	if (
+		event.key === "/" &&
+		!event.ctrlKey &&
+		!event.metaKey &&
+		!event.altKey &&
+		!target.closest("input, textarea, select, [contenteditable], dialog") &&
+		!document.body.classList.contains("bg-view-mode")
+	) {
+		event.preventDefault();
+		showSearch(target);
+		return;
+	}
+	if (!open) return;
+	if (event.key === "Escape") {
+		event.preventDefault();
+		closeSearch(true);
+		return;
+	}
+	const links = [...panel.querySelectorAll("a")];
+	if (!links.length) return;
+	if (event.key === "Enter" && target instanceof HTMLInputElement) {
+		event.preventDefault();
+		links[0].click();
+	}
+	if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+	event.preventDefault();
+	const current =
+		target instanceof HTMLAnchorElement ? links.indexOf(target) : -1;
+	const next =
+		event.key === "ArrowDown"
+			? current + 1
+			: (current < 0 ? links.length : current) - 1;
+	(links[next] ?? visibleInput())?.focus();
+}
 
 onMount(() => {
-	const initializeSearch = () => {
-		initialized = true;
-		pagefindLoaded =
-			typeof window !== "undefined" &&
-			!!window.pagefind &&
-			typeof window.pagefind.search === "function";
-		console.log("Pagefind status on init:", pagefindLoaded);
-		if (keywordDesktop) search(keywordDesktop, true);
-		if (keywordMobile) search(keywordMobile, false);
+	const onVisit = () => closeSearch();
+	document.addEventListener("swup:visit:start", onVisit);
+	return () => {
+		document.removeEventListener("swup:visit:start", onVisit);
+		reset();
+		const session = engine;
+		engine = undefined;
+		if (session) disposeIfIdle(session);
 	};
-
-	if (import.meta.env.DEV) {
-		console.log(
-			"Pagefind is not available in development mode. Using mock data.",
-		);
-		initializeSearch();
-	} else {
-		document.addEventListener("pagefindready", () => {
-			console.log("Pagefind ready event received.");
-			initializeSearch();
-		});
-		document.addEventListener("pagefindloaderror", () => {
-			console.warn(
-				"Pagefind load error event received. Search functionality will be limited.",
-			);
-			initializeSearch(); // Initialize with pagefindLoaded as false
-		});
-
-		// Fallback in case events are not caught or pagefind is already loaded by the time this script runs
-		setTimeout(() => {
-			if (!initialized) {
-				console.log("Fallback: Initializing search after timeout.");
-				initializeSearch();
-			}
-		}, 2000); // Adjust timeout as needed
-	}
 });
-
-$: if (initialized && keywordDesktop) {
-	(async () => {
-		await search(keywordDesktop, true);
-	})();
-}
-
-$: if (initialized && keywordMobile) {
-	(async () => {
-		await search(keywordMobile, false);
-	})();
-}
 </script>
 
-<!-- search bar for desktop view -->
-<div id="search-bar" class="hidden lg:flex transition-all items-center h-11 mr-2 rounded-lg
-      bg-black/[0.04] hover:bg-black/[0.06] focus-within:bg-black/[0.06]
-      dark:bg-white/5 dark:hover:bg-white/10 dark:focus-within:bg-white/10
-">
-    <Icon icon="material-symbols:search" class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
-    <input placeholder="{i18n(I18nKey.search)}" bind:value={keywordDesktop} on:focus={() => search(keywordDesktop, true)}
-           class="transition-all pl-10 text-sm bg-transparent outline-0
-         h-full w-40 active:w-60 focus:w-60 text-black/50 dark:text-white/50"
-    >
+<svelte:document onclick={outside} onfocusin={outside} onkeydown={handleKey} />
+
+{#snippet searchIcon()}
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="10.5" cy="10.5" r="6.5" />
+        <path d="m15.25 15.25 5.25 5.25" />
+    </svg>
+{/snippet}
+
+{#snippet searchInput(mobile: boolean)}
+    <span class="absolute pointer-events-none ml-3 text-50">{@render searchIcon()}</span>
+    <input type="search" autocomplete="off" placeholder={i18n(I18nKey.search)}
+        aria-label="搜索文章" aria-controls="search-results" aria-keyshortcuts="/"
+        value={keyword}
+        oninput={(event) => {
+            if (!event.isComposing) updateSearch(event.currentTarget.value);
+        }}
+        oncompositionstart={reset}
+        oncompositionend={(event) => updateSearch(event.currentTarget.value)}
+        class="h-full min-w-0 rounded-lg bg-transparent pl-10 pr-3 text-sm text-75 transition-[width] focus-visible:outline-2 focus-visible:outline-[var(--primary)] {mobile ? 'flex-1' : 'w-40 focus:w-52'}"
+    />
+{/snippet}
+
+<div bind:this={desktopBar} id="search-bar" class="hidden lg:flex relative items-center h-11 mr-2 rounded-lg bg-black/[0.04] focus-within:bg-black/[0.06] dark:bg-white/5 dark:focus-within:bg-white/10">
+    {@render searchInput(false)}
 </div>
 
-<!-- toggle btn for phone/tablet view -->
-<button on:click={togglePanel} aria-label="Search Panel" id="search-switch"
-        class="btn-plain scale-animation lg:hidden! rounded-lg w-11 h-11 active:scale-90">
-    <Icon icon="material-symbols:search" class="text-[1.25rem]"></Icon>
+<button type="button" aria-label="搜索文章" id="search-switch"
+    aria-expanded={open} aria-controls="search-panel"
+    onclick={(event) => open ? closeSearch() : showSearch(event.currentTarget)}
+    class="btn-plain scale-animation lg:hidden! rounded-lg w-11 h-11 active:scale-90">
+    {@render searchIcon()}
 </button>
 
-<!-- search panel -->
-<div id="search-panel" class="float-panel float-panel-closed search-panel absolute md:w-[30rem]
-top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2">
-
-    <!-- search bar inside panel for phone/tablet -->
-    <div id="search-bar-inside" class="flex relative lg:hidden transition-all items-center h-11 rounded-xl
-      bg-black/[0.04] hover:bg-black/[0.06] focus-within:bg-black/[0.06]
-      dark:bg-white/5 dark:hover:bg-white/10 dark:focus-within:bg-white/10
-  ">
-        <Icon icon="material-symbols:search" class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
-        <input placeholder="Search" bind:value={keywordMobile}
-               class="pl-10 absolute inset-0 text-sm bg-transparent outline-0
-               focus:w-60 text-black/50 dark:text-white/50"
-        >
+<div bind:this={panel} id="search-panel" inert={!open} class:float-panel-closed={!open}
+    class="float-panel search-panel absolute md:w-[30rem] top-20 left-4 md:left-[unset] right-4 rounded-2xl p-2">
+    <div id="search-bar-inside" class="flex relative lg:hidden items-center h-11 rounded-xl bg-black/[0.04] dark:bg-white/5">
+        {@render searchInput(true)}
+        <button type="button" aria-label="关闭搜索" onclick={() => closeSearch(true)} class="btn-plain h-11 w-11 rounded-lg">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M6 6l12 12M6 18 18 6" />
+            </svg>
+        </button>
     </div>
-
-    <!-- search results -->
-    {#each result as item}
-        <a href={item.url}
-           class="transition first-of-type:mt-2 lg:first-of-type:mt-0 group block
-       rounded-xl text-lg px-3 py-2 hover:bg-[var(--btn-plain-bg-hover)] active:bg-[var(--btn-plain-bg-active)]">
-            <div class="transition text-90 inline-flex font-bold group-hover:text-[var(--primary)]">
-                {item.meta.title}<Icon icon="fa6-solid:chevron-right" class="transition text-[0.75rem] translate-x-1 my-auto text-[var(--primary)]"></Icon>
-            </div>
-            <div class="transition text-sm text-50">
-                {@html item.excerpt}
-            </div>
-        </a>
-    {/each}
+    <div id="search-results">
+        <div role="status" class="px-3 py-2 text-sm text-75">
+            {#if import.meta.env.DEV}
+                本地搜索需先构建站点，再运行 pnpm preview。
+            {:else if !keyword.trim()}
+                输入关键词搜索文章
+            {:else if pending}
+                正在搜索…
+            {:else if failed}
+                搜索暂时不可用，请稍后重试。
+            {:else if !hits.length}
+                没有找到相关文章，试试其他关键词。
+            {:else}
+                找到 {hits.length} 条结果
+                <span class="hidden lg:inline text-50">　↑ ↓ 选择　回车打开　Esc 关闭</span>
+            {/if}
+        </div>
+        {#each results as item (item.url)}
+            <a href={item.url} class="block rounded-xl px-3 py-2 hover:bg-[var(--btn-plain-bg-hover)] focus:bg-[var(--btn-plain-bg-hover)]">
+                <div class="text-90 font-bold">{item.meta.title || item.url}</div>
+                <div class="text-sm text-75 break-words">{@html item.excerpt}</div>
+            </a>
+        {/each}
+        {#if !pending && (failed || hits.length > results.length)}
+            <button type="button" class="btn-plain w-full rounded-lg py-2" onclick={() => loadResults(keyword.trim(), generation)}>
+                {failed ? "重试" : "显示更多结果"}
+            </button>
+        {/if}
+    </div>
 </div>
 
 <style>
-  input:focus {
-    outline: 0;
-  }
-  .search-panel {
-    max-height: calc(100vh - 100px);
-    overflow-y: auto;
-  }
+    .search-panel {
+        /* Visibility must switch immediately for the mobile input to accept focus. */
+        transition-property: opacity, translate;
+        max-height: calc(100dvh - 100px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
 </style>

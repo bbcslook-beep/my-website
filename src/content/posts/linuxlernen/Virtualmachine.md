@@ -4,6 +4,7 @@ published: 2026-05-11
 description: 记录刚入门 Linux 时关于虚拟机的日常管理技巧，包括用户登录、克隆与删除。
 tags: [Linux, 虚拟机, 入门, 笔记]
 category: '技术笔记'
+series: { id: linux, order: 1 }
 draft: false
 ---
 

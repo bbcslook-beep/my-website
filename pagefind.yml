@@ -1,3 +1,5 @@
+# Keep Chinese posts and English notes searchable together from every page.
+force_language: zh
 exclude_selectors:
   - "span.katex"
   - "span.katex-display"

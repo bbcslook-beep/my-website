@@ -4,6 +4,7 @@ published: 2026-06-04
 description: 记录 Linux 学习过程中的环境搭建、scp/rsync 远程传输及 tar 归档实战操作。
 tags: [Linux, 学习笔记, scp, rsync, tar]
 category: '技术笔记'
+series: { id: linux, order: 8 }
 draft: false
 ---
 

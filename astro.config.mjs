@@ -31,6 +31,8 @@ import { remarkReadingTime } from "./src/plugins/remark-reading-time.mjs";
 export default defineConfig({
 	site: "https://bbcslook.top",
 	base: "/",
+	// Keep local development reachable when localhost resolves to IPv6 first.
+	server: { host: "127.0.0.1" },
 	trailingSlash: "always",
 	compressHTML: true,
 	integrations: [

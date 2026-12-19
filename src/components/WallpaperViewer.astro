@@ -23,7 +23,7 @@
         z-index: -1;
         pointer-events: none;
         opacity: 0.6;
-        filter: blur(3px);
+        filter: blur(var(--wallpaper-blur, 3px));
         transform: scale(1.02);
         transition: opacity 0.8s ease-in-out, filter 0.8s ease-in-out, transform 0.8s ease-in-out;
     }
@@ -100,12 +100,51 @@
         let imageRequest = 0;
         let transitionComplete = Promise.resolve();
         let currentPage = location.pathname + location.search;
+        // 壁纸设置在 Svelte 挂载前也要生效，尤其是省流模式。
+        const storageKey = "chronohex:wallpaper";
+        type Preferences = { blur: number; mode: "random" | "locked" | "off"; url: string };
+        const preferences: Preferences = { blur: 3, mode: "random", url: "" };
+        const configure = (next: Partial<Preferences>) => {
+            if (typeof next.blur === "number" && Number.isFinite(next.blur)) {
+                preferences.blur = Math.max(0, Math.min(16, next.blur));
+            }
+            if (next.mode === "random" || next.mode === "locked" || next.mode === "off") {
+                preferences.mode = next.mode;
+            }
+            if (typeof next.url === "string") {
+                preferences.url = /^https:\/\//i.test(next.url) ? next.url : "";
+            }
+            background.style.setProperty("--wallpaper-blur", preferences.blur + "px");
+        };
+        try {
+            const saved = localStorage.getItem(storageKey);
+            if (saved) configure(JSON.parse(saved));
+            else if ((navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData) {
+                preferences.mode = "off";
+            }
+        } catch { /* 浏览器可禁用本地存储。 */ }
+        // 新地址通过解码后再覆盖上一次有效的壁纸设置。
+        let savedSource = { mode: preferences.mode, url: preferences.url };
+        const saveSettings = (saveSource: boolean) => {
+            if (saveSource) savedSource = { mode: preferences.mode, url: preferences.url };
+            try {
+                localStorage.setItem(storageKey, JSON.stringify({ ...savedSource, blur: preferences.blur }));
+            } catch { /* 存储不可用时保留本页设置。 */ }
+        };
+        let status = "";
+        const report = (message = status) => {
+            status = message;
+            window.dispatchEvent(new CustomEvent("wallpaper:state", {
+                detail: { ...preferences, ready: !!currentImage, status },
+            }));
+        };
 
         const crossfade = async (image: HTMLImageElement) => {
             const previousImage = currentImage;
             background.append(image);
             currentImage = image;
             background.classList.add('loaded');
+            report("");
 
             // 下层旧图保持 opacity: 1，只让覆盖在上面的新图逐渐显现。
             // 逐帧动画不依赖外部样式表的加载时机，静态部署与开发环境一致。
@@ -127,30 +166,66 @@
 
         const loadWallpaper = async () => {
             const request = ++imageRequest;
+            report("载入中…");
             const image = new Image();
             image.alt = '';
             image.className = 'wallpaper-image';
             image.decoding = 'async';
-            image.src = `https://papi.bbcslook.top/?t=${Date.now()}-${request}`;
+            image.fetchPriority = "low";
+            image.referrerPolicy = "no-referrer";
+            image.src = preferences.url || `https://papi.bbcslook.top/?t=${Date.now()}-${request}`;
 
             // 直接展示同一张已解码的图片，避免随机接口被 CSS 再次请求。
             try {
                 await image.decode();
             } catch {
+                if (request === imageRequest) {
+                    if (preferences.url !== savedSource.url) configure(savedSource);
+                    report("图片加载失败，请重试");
+                }
                 return;
             }
             // 快速连续导航时，等正在显示的过渡结束，再展示最新请求的图片。
             // 不移除仍在叠加中的图层，始终保留完整、不透明的底图。
             await transitionComplete;
             if (request !== imageRequest) return;
+            if (preferences.url !== savedSource.url) saveSettings(true);
             transitionComplete = crossfade(image);
             await transitionComplete;
         };
-        void loadWallpaper();
+        window.addEventListener("wallpaper:settings", (event) => {
+            const {action, ...next} = (event as CustomEvent<Partial<Preferences> & {action?: string}>).detail;
+            if (action === "view") {
+                if (currentImage) setViewing(true);
+                return;
+            }
+            if (action === "query") return report();
+            const previous = { ...preferences };
+            configure(next);
+            if (preferences.mode === "off") {
+                ++imageRequest;
+                preferences.url = savedSource.url;
+                saveSettings(true);
+                setViewing(false);
+                background.replaceChildren();
+                background.classList.remove("loaded");
+                currentImage = null;
+                report("");
+            } else {
+                saveSettings(preferences.url === savedSource.url);
+                if (action === "refresh" || previous.mode === "off" || previous.url !== preferences.url) {
+                    void loadWallpaper();
+                } else report();
+            }
+        });
+        if (preferences.mode !== "off") void loadWallpaper();
+        else report();
 
         document.addEventListener('dblclick', (event) => {
+            if (document.documentElement.classList.contains("reading-focus")) return;
             if (!(event.target instanceof Element)) return;
-            if (event.target.closest('a, button, img, input, textarea, select, [contenteditable], [role="button"]')) return;
+            if (event.target.closest('a, button, img, input, textarea, select, label, summary, pre, code, article, .custom-md, [contenteditable], [role="button"]')) return;
+            if (window.getSelection()?.toString().trim()) return;
             if (!background.classList.contains('loaded')) return;
             setViewing(true);
         });
@@ -167,7 +242,7 @@
                 const nextPage = location.pathname + location.search;
                 if (nextPage === currentPage) return;
                 currentPage = nextPage;
-                void loadWallpaper();
+                if (preferences.mode === "random" && !preferences.url) void loadWallpaper();
             });
         };
         if (window.swup) setupNavigation();

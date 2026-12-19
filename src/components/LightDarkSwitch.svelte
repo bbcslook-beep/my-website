@@ -11,7 +11,6 @@ import {
 import { onMount } from "svelte";
 import type { LIGHT_DARK_MODE } from "@/types/config.ts";
 
-const seq: LIGHT_DARK_MODE[] = [LIGHT_MODE, DARK_MODE, AUTO_MODE];
 let mode: LIGHT_DARK_MODE = $state(AUTO_MODE);
 
 onMount(() => {
@@ -37,13 +36,13 @@ function switchScheme(newMode: LIGHT_DARK_MODE) {
 }
 
 function toggleScheme() {
-	let i = 0;
-	for (; i < seq.length; i++) {
-		if (seq[i] === mode) {
-			break;
-		}
-	}
-	switchScheme(seq[(i + 1) % seq.length]);
+	// The first tap from system mode must produce a visible change.
+	const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+	const system = systemDark ? DARK_MODE : LIGHT_MODE;
+	const opposite = systemDark ? LIGHT_MODE : DARK_MODE;
+	switchScheme(
+		mode === AUTO_MODE ? opposite : mode === opposite ? system : AUTO_MODE,
+	);
 }
 
 function showPanel() {

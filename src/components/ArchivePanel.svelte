@@ -3,90 +3,74 @@ import { onMount } from "svelte";
 
 import I18nKey from "../i18n/i18nKey";
 import { i18n } from "../i18n/translation";
-import { getPostUrlBySlug } from "../utils/url-utils";
+import { getPostUrlBySlug, url } from "../utils/url-utils";
 
-export let tags: string[];
-export let categories: string[];
 export let sortedPosts: Post[] = [];
-
-const params = new URLSearchParams(window.location.search);
-tags = params.has("tag") ? params.getAll("tag") : [];
-categories = params.has("category") ? params.getAll("category") : [];
-const uncategorized = params.get("uncategorized");
 
 interface Post {
 	slug: string;
-	data: {
-		title: string;
-		tags: string[];
-		category?: string | null; //解决类型不匹配错误
-		published: Date;
-	};
+	title: string;
+	tags: string[];
+	category: string;
+	published: string;
 }
 
 interface Group {
-	year: number;
+	year: string;
 	posts: Post[];
 }
 
-let groups: Group[] = [];
+// Static HTML and the initial hydration both contain the full archive.
+let params = new URLSearchParams();
+$: tags = params.getAll("tag").filter(Boolean);
+$: categories = params.getAll("category").filter(Boolean);
+$: uncategorized = params.get("uncategorized") === "true";
+$: filters = [
+	...categories,
+	...(uncategorized ? [i18n(I18nKey.uncategorized)] : []),
+	...tags.map((tag) => `#${tag}`),
+];
+$: groups = groupPosts(sortedPosts, tags, categories, uncategorized);
 
-function formatDate(date: Date) {
-	const month = (date.getMonth() + 1).toString().padStart(2, "0");
-	const day = date.getDate().toString().padStart(2, "0");
-	return `${month}-${day}`;
+function groupPosts(
+	posts: Post[],
+	tags: string[],
+	categories: string[],
+	uncategorized: boolean,
+) {
+	const groups: Group[] = [];
+	for (const post of posts) {
+		if (tags.length && !post.tags.some((tag) => tags.includes(tag))) continue;
+		if (categories.length && !categories.includes(post.category)) continue;
+		if (uncategorized && post.category) continue;
+		const year = post.published.slice(0, 4);
+		const latest = groups.at(-1);
+		if (latest?.year === year) latest.posts.push(post);
+		else groups.push({ year, posts: [post] });
+	}
+	return groups;
 }
 
-function formatTag(tagList: string[]) {
-	return tagList.map((t) => `#${t}`).join(" ");
-}
-
-onMount(async () => {
-	let filteredPosts: Post[] = sortedPosts;
-
-	if (tags.length > 0) {
-		filteredPosts = filteredPosts.filter(
-			(post) =>
-				Array.isArray(post.data.tags) &&
-				post.data.tags.some((tag) => tags.includes(tag)),
-		);
-	}
-
-	if (categories.length > 0) {
-		filteredPosts = filteredPosts.filter(
-			(post) => post.data.category && categories.includes(post.data.category),
-		);
-	}
-
-	if (uncategorized) {
-		filteredPosts = filteredPosts.filter((post) => !post.data.category);
-	}
-
-	const grouped = filteredPosts.reduce(
-		(acc, post) => {
-			const year = post.data.published.getFullYear();
-			if (!acc[year]) {
-				acc[year] = [];
-			}
-			acc[year].push(post);
-			return acc;
-		},
-		{} as Record<number, Post[]>,
-	);
-
-	const groupedPostsArray = Object.keys(grouped).map((yearStr) => ({
-		year: Number.parseInt(yearStr, 10),
-		posts: grouped[Number.parseInt(yearStr, 10)],
-	}));
-
-	groupedPostsArray.sort((a, b) => b.year - a.year);
-
-	groups = groupedPostsArray;
+onMount(() => {
+	const update = () => {
+		params = new URLSearchParams(window.location.search);
+	};
+	update();
+	window.addEventListener("popstate", update);
+	return () => window.removeEventListener("popstate", update);
 });
 </script>
 
 <div class="card-base px-8 py-6">
-    {#each groups as group}
+    <h1 class="text-90 text-2xl font-bold wrap-anywhere">
+        {#if filters.length}
+            <a href={url("/archive/")} class="link text-[var(--primary)]">{i18n(I18nKey.archive)}</a>
+            <span class="text-50"> / </span>{filters.join(" · ")}
+        {:else}
+            {i18n(I18nKey.archive)}
+        {/if}
+    </h1>
+    {#each groups as group (group.year)}
         <div>
             <div class="flex flex-row w-full items-center h-[3.75rem]">
                 <div class="w-[15%] md:w-[10%] transition text-2xl font-bold text-right text-75">
@@ -103,17 +87,17 @@ onMount(async () => {
                 </div>
             </div>
 
-            {#each group.posts as post}
+            {#each group.posts as post (post.slug)}
                 <a
                         href={getPostUrlBySlug(post.slug)}
-                        aria-label={post.data.title}
+                        aria-label={post.title}
                         class="group btn-plain block! h-10 w-full rounded-lg hover:text-[initial]"
                 >
                     <div class="flex flex-row justify-start items-center h-full">
                         <!-- date -->
-                        <div class="w-[15%] md:w-[10%] transition text-sm text-right text-50">
-                            {formatDate(post.data.published)}
-                        </div>
+                        <time datetime={post.published} class="w-[15%] md:w-[10%] transition text-sm text-right text-50">
+                            {post.published.slice(5)}
+                        </time>
 
                         <!-- dot and line -->
                         <div class="w-[15%] md:w-[10%] relative dash-line h-full flex items-center">
@@ -133,7 +117,7 @@ onMount(async () => {
                      group-hover:translate-x-1 transition-all group-hover:text-[var(--primary)]
                      text-75 pr-8 whitespace-nowrap text-ellipsis overflow-hidden"
                         >
-                            {post.data.title}
+                            {post.title}
                         </div>
 
                         <!-- tag list -->
@@ -141,11 +125,13 @@ onMount(async () => {
                                 class="hidden md:block md:w-[15%] text-left text-sm transition
                      whitespace-nowrap text-ellipsis overflow-hidden text-30"
                         >
-                            {formatTag(post.data.tags)}
+                            {post.tags.map((tag) => `#${tag}`).join(" ")}
                         </div>
                     </div>
                 </a>
             {/each}
         </div>
+    {:else}
+        <p class="mt-5 text-75">0 {i18n(I18nKey.postsCount)}</p>
     {/each}
 </div>
