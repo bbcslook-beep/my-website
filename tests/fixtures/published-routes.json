@@ -4,6 +4,7 @@
   "/4/index.html",
   "/about/index.html",
   "/archive/index.html",
+  "/friends/index.html",
   "/index.html",
   "/posts/chronohextvpro/index.html",
   "/posts/guide/asbotandstory/index.html",
@@ -11,7 +12,9 @@
   "/posts/guide/chronohextv/index.html",
   "/posts/guide/gitgub-upup/index.html",
   "/posts/guide/hcia-06-dhcp-routing/index.html",
+  "/posts/guide/hcia-07-dhcp-telnet-lab/index.html",
   "/posts/guide/qqbotandmcp/index.html",
+  "/posts/guide/security-maintenance-2026-10/index.html",
   "/posts/guide/test-syntax/index.html",
   "/posts/guide/wallpaperup/index.html",
   "/posts/guide/weirderrormessages/index.html",
@@ -30,5 +33,10 @@
   "/posts/networklearning/hcia-02-ipv4-dns/index.html",
   "/posts/networklearning/hcia-03-subnetting-cidr/index.html",
   "/posts/networklearning/hcia-04-tcpip-tcp-mtu/index.html",
-  "/posts/networklearning/hcia-05-vrp-management/index.html"
+  "/posts/networklearning/hcia-05-vrp-management/index.html",
+  "/posts/university-libraries-and-the-public/index.html",
+  "/series/index.html",
+  "/series/hcia/index.html",
+  "/series/linux/index.html",
+  "/yearbook/index.html"
 ]

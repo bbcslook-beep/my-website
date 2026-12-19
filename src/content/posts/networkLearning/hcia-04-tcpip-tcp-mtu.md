@@ -4,12 +4,13 @@ published: 2026-10-14
 description: 把 OSI、TCP/IP、端口、封装、TCP 可靠传输、三次握手与连接关闭串成一条线，并区分 TCP 分段、IP 分片、MTU 和 MSS。
 tags: [HCIA, 网络, TCP, UDP, OSI, MTU, MSS]
 category: '网络学习'
+series: { id: hcia, order: 4 }
 draft: false
 ---
 
 ## 1. 同一个请求，为什么会有好几种地址
 
-前面已经整理了[地址与 DNS](/posts/guide/hcia-02-ipv4-dns/)和[子网划分](/posts/guide/hcia-03-subnetting-cidr/)。但抓包时，除了 IP 和 MAC，还会看到端口、序列号、协议号和各种长度。
+前面已经整理了[地址与 DNS](/posts/networklearning/hcia-02-ipv4-dns/)和[子网划分](/posts/networklearning/hcia-03-subnetting-cidr/)。但抓包时，除了 IP 和 MAC，还会看到端口、序列号、协议号和各种长度。
 
 这一篇把第五天的分层模型、第七天的传输层，以及第八天的可靠性、MTU 和 MSS 放在一起理解。
 
@@ -212,4 +213,4 @@ ip.flags.mf == 1 || ip.frag_offset > 0
 
 过滤器只能帮助定位现象。没有捕获到重传或分片并不意味着实验失败；如果没有制造对应条件，正常通信本来就可能看不到它们。
 
-下一篇：[VRP 设备管理、远程登录与配置保存](/posts/guide/hcia-05-vrp-management/)。
+下一篇：[VRP 设备管理、远程登录与配置保存](/posts/networklearning/hcia-05-vrp-management/)。

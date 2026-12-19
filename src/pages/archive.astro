@@ -4,13 +4,17 @@ import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import { getSortedPostsList } from "../utils/content-utils";
+import { formatDateToYYYYMMDD } from "../utils/date-utils";
 
-const sortedPostsList = await getSortedPostsList();
+const sortedPosts = (await getSortedPostsList()).map(({ slug, data }) => ({
+	slug,
+	title: data.title,
+	published: formatDateToYYYYMMDD(data.published),
+	category: data.category?.trim() ?? "",
+	tags: data.tags.map((tag) => tag.trim()),
+}));
 ---
 
 <MainGridLayout title={i18n(I18nKey.archive)}>
-
-    <ArchivePanel tags={[]} categories={[]} sortedPosts={sortedPostsList} client:only="svelte"></ArchivePanel>  
-<!-- 定义tags={[]} categories={[]}解决类型报错 -->
-
+    <ArchivePanel {sortedPosts} client:load />
 </MainGridLayout>

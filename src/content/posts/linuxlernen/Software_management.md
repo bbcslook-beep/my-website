@@ -4,6 +4,7 @@ published: 2026-06-17
 description: 深入解析 Linux 下的软件包管理体系，包含 DNF/RPM 核心命令实战，以及手把手教你搭建本地、网络及第三方软件仓库。
 tags: [Linux, 基础教程, 运维, 包管理]
 category: '技术笔记'
+series: { id: linux, order: 10 }
 draft: false
 ---
 

@@ -1,0 +1,26 @@
+---
+import { Icon } from "astro-icon/components";
+import SeriesChapters from "../../components/SeriesChapters.astro";
+import MainGridLayout from "../../layouts/MainGridLayout.astro";
+import { getSortedPosts } from "../../utils/content-utils";
+import { listSeries } from "../../utils/series";
+import { url } from "../../utils/url-utils";
+export async function getStaticPaths() {
+	return listSeries(await getSortedPosts()).map((series) => ({
+		params: { id: series.id },
+		props: { series },
+	}));
+}
+const { series } = Astro.props;
+---
+<MainGridLayout title={series.name} description={series.description}>
+  <section class="card-base px-6 py-7 md:px-9">
+    <a class="inline-flex gap-1 items-center text-[var(--btn-content)] text-sm" href={url('/series/')}>
+      <Icon name="material-symbols:arrow-back-rounded" />全部专题
+    </a>
+    <h1 class="text-90 font-bold text-2xl mt-5 mb-2">{series.name}</h1>
+    <p class="text-75 mb-6">{series.description}</p>
+    <SeriesChapters series={series} />
+    <p class="text-50 mt-5 text-sm">阅读进度仅保存在当前浏览器中。</p>
+  </section>
+</MainGridLayout>

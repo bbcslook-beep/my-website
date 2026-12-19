@@ -4,12 +4,13 @@ published: 2026-10-16
 description: 从 DHCP 的 Discover、Offer、Request、ACK 和租约续期讲起，在 eNSP 中配置全局地址池，并通过双网段实验理解直连路由、下一跳和最长前缀匹配。
 tags: [HCIA, eNSP, DHCP, 路由, 华为, 网络]
 category: '网络学习'
+series: { id: hcia, order: 6 }
 draft: false
 ---
 
 ## 1. 不手填 IP，主机怎样接入网络
 
-[上一篇](/posts/guide/hcia-05-vrp-management/)已经整理了设备视图、接口配置和保存方法。这一篇以第九天笔记为主，继续把 DHCP 与路由串起来。
+[上一篇](/posts/networklearning/hcia-05-vrp-management/)已经整理了设备视图、接口配置和保存方法。这一篇以第九天笔记为主，继续把 DHCP 与路由串起来。
 
 手动给两台主机填地址并不麻烦，但数量一多，就容易出现重复地址、掩码填错、网关忘填等问题。
 
@@ -263,10 +264,10 @@ B 用自己的网关把回复送回 A 所在网段
 ## 10. 系列阅读顺序
 
 - [环境篇：在 VMware 里跑通 eNSP](/posts/networklearning/environment-get-started/)
-- [第一篇：网线、交换机与 ARP](/posts/guide/hcia-01-ethernet-arp/)
-- [第二篇：IPv4、掩码与 DNS](/posts/guide/hcia-02-ipv4-dns/)
-- [第三篇：子网划分、VLSM 与 CIDR](/posts/guide/hcia-03-subnetting-cidr/)
-- [第四篇：TCP/IP、握手与 MTU/MSS](/posts/guide/hcia-04-tcpip-tcp-mtu/)
-- [第五篇：VRP 管理与配置保存](/posts/guide/hcia-05-vrp-management/)
+- [第一篇：网线、交换机与 ARP](/posts/networklearning/hcia-01-ethernet-arp/)
+- [第二篇：IPv4、掩码与 DNS](/posts/networklearning/hcia-02-ipv4-dns/)
+- [第三篇：子网划分、VLSM 与 CIDR](/posts/networklearning/hcia-03-subnetting-cidr/)
+- [第四篇：TCP/IP、握手与 MTU/MSS](/posts/networklearning/hcia-04-tcpip-tcp-mtu/)
+- [第五篇：VRP 管理与配置保存](/posts/networklearning/hcia-05-vrp-management/)
 
 继续实验：[第七篇：DHCP 与 Telnet 实验，从手动建池到远程登录](/posts/guide/hcia-07-dhcp-telnet-lab/)。

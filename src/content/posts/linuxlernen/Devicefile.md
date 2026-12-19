@@ -4,6 +4,7 @@ published: 2026-05-16
 description: 深入探究 Linux 中的文件描述符（0, 1, 2）、字符设备与块设备的概念，以及 /dev/null、/dev/zero 等虚拟特殊设备的底层逻辑与妙用。
 tags: [Linux, 操作系统, 设备驱动, 进阶]
 category: '技术笔记'
+series: { id: linux, order: 5 }
 draft: false
 ---
 

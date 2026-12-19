@@ -4,6 +4,7 @@ published: 2026-05-14
 description: 记录最近刚入门 Linux 时练习的各种基础命令，包含文件操作、内容查看及目录跳转等。
 tags: [Linux, 新手教程, 命令行]
 category: '技术笔记'
+series: { id: linux, order: 3 }
 draft: false
 ---
 

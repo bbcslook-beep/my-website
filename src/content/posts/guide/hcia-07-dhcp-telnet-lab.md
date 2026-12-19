@@ -4,6 +4,7 @@ published: 2026-11-04
 description: 延续 DHCP 与路由表练习，在 eNSP 中为双网段的四台 PC 配置全局地址池，再通过 AAA、VTY 和 Telnet 完成路由器远程登录，附完整命令、验证方法与排错顺序。
 tags: [HCIA, eNSP, DHCP, Telnet, AAA, 华为, 网络]
 category: '网络学习'
+series: { id: hcia, order: 7 }
 draft: false
 ---
 

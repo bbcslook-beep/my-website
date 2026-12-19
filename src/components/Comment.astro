@@ -1,11 +1,10 @@
 ---
-// 🛠️ 在这里填入你在 giscus.app 获取到的配置
 const giscusConfig = {
-	repo: "bbcslook-beep/my-website", // 比如: afoim/my-blog
-	repoId: "R_kgDOQkdeEg", // 刚才复制的 data-repo-id
-	category: "Announcements", // 刚才选择的分类
-	categoryId: "DIC_kwDOQkdeEs4CzhXL", // 刚才复制的 data-category-id
-	mapping: "pathname", // 映射方式，默认 pathname 即可
+	repo: "bbcslook-beep/my-website",
+	repoId: "R_kgDOQkdeEg",
+	category: "Announcements",
+	categoryId: "DIC_kwDOQkdeEs4CzhXL",
+	mapping: "pathname",
 	strict: "0",
 	reactionsEnabled: "1",
 	emitMetadata: "0",
@@ -15,40 +14,81 @@ const giscusConfig = {
 };
 ---
 
-<div class="giscus-container mt-8">
-    <script src="https://giscus.app/client.js"
-        data-repo={giscusConfig.repo}
-        data-repo-id={giscusConfig.repoId}
-        data-category={giscusConfig.category}
-        data-category-id={giscusConfig.categoryId}
-        data-mapping={giscusConfig.mapping}
-        data-strict={giscusConfig.strict}
-        data-reactions-enabled={giscusConfig.reactionsEnabled}
-        data-emit-metadata={giscusConfig.emitMetadata}
-        data-input-position={giscusConfig.inputPosition}
-        data-lang={giscusConfig.lang}
-        data-loading={giscusConfig.loading}
-        data-theme="preferred_color_scheme"
-        crossorigin="anonymous"
-        async
-    ></script>
-</div>
+<blog-comments class="giscus-container" data-options={JSON.stringify(giscusConfig)}>
+    <div class="giscus"></div>
+    <a href={`https://github.com/${giscusConfig.repo}/discussions`}
+       class="discussion-link" target="_blank" rel="noopener noreferrer">
+        在 GitHub 查看讨论 ↗
+    </a>
+</blog-comments>
 
-<script is:inline>
-    // 自动切换日间/夜间模式的脚本
-    function updateGiscusTheme() {
-        const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-        const iframe = document.querySelector('iframe.giscus-frame');
-        if (!iframe) return;
-        iframe.contentWindow.postMessage({ giscus: { setConfig: { theme } } }, 'https://giscus.app');
+<style>
+    .giscus-container {
+        display: block;
+        min-width: 0;
     }
 
-    // 监听网页的主题变化
-    const observer = new MutationObserver(updateGiscusTheme);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    .giscus, .giscus :global(iframe) {
+        width: 100%;
+        max-width: 100%;
+    }
 
-    // 初始加载
-    document.addEventListener('astro:page-load', () => {
-        updateGiscusTheme();
-    });
+    .discussion-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        font-size: .875rem;
+        color: var(--btn-content);
+    }
+
+    .discussion-link:hover {
+        text-decoration: underline;
+    }
+</style>
+
+<script>
+    class BlogComments extends HTMLElement {
+        private theme = () => document.documentElement.classList.contains("dark") ? "dark" : "light";
+
+        private syncTheme = () => {
+            this.querySelector("iframe")?.contentWindow?.postMessage(
+                { giscus: { setConfig: { theme: this.theme() } } },
+                "https://giscus.app",
+            );
+        };
+
+        private themeObserver = new MutationObserver(this.syncTheme);
+        private nearViewport = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) this.loadComments();
+        }, { rootMargin: "600px" });
+
+        private loadComments() {
+            this.nearViewport.disconnect();
+            if (!this.isConnected || this.querySelector("script")) return;
+
+            const script = document.createElement("script");
+            script.src = "https://giscus.app/client.js";
+            script.async = true;
+            script.crossOrigin = "anonymous";
+            script.dataset.swupIgnoreScript = "";
+            Object.assign(script.dataset, JSON.parse(this.dataset.options!), { theme: this.theme() });
+            this.append(script);
+        }
+
+        connectedCallback() {
+            this.addEventListener("load", this.syncTheme, true);
+            this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+            // 登录回调需要立即交给 Giscus 处理。
+            if (new URLSearchParams(location.search).has("giscus")) this.loadComments();
+            else this.nearViewport.observe(this);
+        }
+
+        disconnectedCallback() {
+            this.removeEventListener("load", this.syncTheme, true);
+            this.nearViewport.disconnect();
+            this.themeObserver.disconnect();
+        }
+    }
+
+    if (!customElements.get("blog-comments")) customElements.define("blog-comments", BlogComments);
 </script>

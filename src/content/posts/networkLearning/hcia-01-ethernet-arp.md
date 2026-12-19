@@ -4,6 +4,7 @@ published: 2026-10-11
 description: 从双绞线、光纤和链路速率出发，理解交换机如何学习 MAC 地址、广播与泛洪有什么区别，以及一次同网段 Ping 如何通过 ARP 找到对方。
 tags: [HCIA, 网络, 以太网, 交换机, ARP]
 category: '网络学习'
+series: { id: hcia, order: 1 }
 draft: false
 ---
 
@@ -199,4 +200,4 @@ arp || icmp
 
 这时再看“插上网线就能通信”，就能把它拆成三个具体动作：链路传信号，交换机查 MAC 表，主机通过 ARP 找到本地下一跳。
 
-下一篇：[IPv4、子网掩码与 DNS](/posts/guide/hcia-02-ipv4-dns/)。
+下一篇：[IPv4、子网掩码与 DNS](/posts/networklearning/hcia-02-ipv4-dns/)。

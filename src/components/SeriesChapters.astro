@@ -1,0 +1,62 @@
+---
+import type { Series } from "../utils/series";
+
+interface Props {
+	series: Series;
+	current?: string;
+}
+const { series, current } = Astro.props;
+---
+<series-chapters class="block">
+  {!current && <div class="mb-4 flex gap-4 justify-between items-center">
+    <a class="btn-regular rounded-xl font-bold py-3 px-4 text-sm" data-continue href={series.chapters[0].href}>开始阅读 →</a>
+    <span data-completed class="text-50 text-sm"></span>
+  </div>}
+  {series.preparation && <a class="text-75 text-sm hover:text-[var(--btn-content)] block py-3" href={series.preparation.href}>
+    <strong class="text-[var(--btn-content)] mr-2">准备工作</strong>{series.preparation.title}
+  </a>}
+  <ol class="divide-y divide-[var(--line-divider)]">
+    {series.chapters.map((chapter, i) => (
+      <li>
+        <a href={chapter.href} data-chapter aria-current={chapter.href === current ? "page" : undefined}
+          class="flex items-start gap-3 px-2 py-3 rounded-lg text-75 hover:bg-[var(--btn-plain-bg-hover)] aria-[current=page]:text-[var(--btn-content)] aria-[current=page]:font-bold">
+          <span class="font-mono shrink-0 text-[var(--btn-content)]">{String(i+1).padStart(2, "0")}</span>
+          <span class="flex-1 min-w-0">{chapter.title.replace(/^网络学习（.+?）：/, "")}</span>
+          <span class="text-50 text-xs pt-1" data-progress></span>
+        </a>
+      </li>
+    ))}
+  </ol>
+</series-chapters>
+<script>
+  import { getReadingProgress } from "../utils/reading-progress";
+  class SeriesChapters extends HTMLElement {
+    connectedCallback() {
+      this.update();
+      window.addEventListener("chronohex:reading-change", this.update);
+      window.addEventListener("storage", this.update);
+    }
+    disconnectedCallback() {
+      window.removeEventListener("chronohex:reading-change", this.update);
+      window.removeEventListener("storage", this.update);
+    }
+    update = () => {
+      const links = Array.from(this.querySelectorAll<HTMLAnchorElement>("[data-chapter]"));
+      const records = links.map((link, i) => {
+        const progress = getReadingProgress(link.pathname);
+        const percent = progress?.percent ?? 0;
+        link.querySelector("[data-progress]")!.textContent = percent === 100 ? "已读" : percent ? percent+"%" : "";
+        return { link, i, percent, time: progress?.updatedAt ?? 0 };
+      });
+      const jump = this.querySelector<HTMLAnchorElement>("[data-continue]");
+      if (!jump || !records.length) return;
+      const count = records.filter(r=>r.percent===100).length;
+      const partial = records.filter(r=>r.percent>0 && r.percent<100).sort((a,b)=>b.time-a.time)[0];
+      const next = partial ?? records.find(r=>!r.percent);
+      this.querySelector("[data-completed]")!.textContent = `已读完 ${count} / ${records.length} 节`;
+      jump.href = next ? next.link.pathname + (partial ? "?resume=1" : "") : records[0].link.pathname;
+      jump.textContent = !next ? "重新阅读 →" : partial || count ? `继续阅读第 ${next.i+1} 节 →` : "开始阅读 →";
+    };
+  }
+  if (!customElements.get("series-chapters")) customElements.define("series-chapters", SeriesChapters);
+</script>

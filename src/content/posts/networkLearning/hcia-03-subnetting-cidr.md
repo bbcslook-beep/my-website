@@ -4,12 +4,13 @@ published: 2026-10-13
 description: 用 /24 分成两个 /25、四个 /26，以及 /16 划分至少六个子网的例题，整理网络地址、广播地址、可用主机数和路由汇总的计算方法。
 tags: [HCIA, 网络, IPv4, 子网划分, VLSM, CIDR]
 category: '网络学习'
+series: { id: hcia, order: 3 }
 draft: false
 ---
 
 ## 1. 从“看得懂掩码”到“自己划地址”
 
-[上一篇](/posts/guide/hcia-02-ipv4-dns/)里，掩码用来区分网络位和主机位。这一篇整理第五天笔记中的计算题。
+[上一篇](/posts/networklearning/hcia-02-ipv4-dns/)里，掩码用来区分网络位和主机位。这一篇整理第五天笔记中的计算题。
 
 子网划分可以先抓住一个变化：
 
@@ -185,4 +186,4 @@ VLSM 强调按需求分配不同大小的子网。CIDR 强调以任意长度前�
 4. 网络地址、广播地址和可用范围是否对齐？
 5. 如果做汇总，有没有额外覆盖不该包含的地址？
 
-下一篇：[协议分层、TCP 与 MTU/MSS](/posts/guide/hcia-04-tcpip-tcp-mtu/)。
+下一篇：[协议分层、TCP 与 MTU/MSS](/posts/networklearning/hcia-04-tcpip-tcp-mtu/)。

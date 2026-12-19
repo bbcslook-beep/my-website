@@ -1,0 +1,32 @@
+---
+import { Icon } from "astro-icon/components";
+import MainGridLayout from "../../layouts/MainGridLayout.astro";
+import { getSortedPosts } from "../../utils/content-utils";
+import { listSeries } from "../../utils/series";
+import { url } from "../../utils/url-utils";
+
+const tracks = listSeries(await getSortedPosts());
+---
+<MainGridLayout title="学习专题" description="按学习顺序阅读 HCIA 网络实验和 Linux 实战笔记，随时接着上次的章节读。">
+  <section class="card-base px-6 py-7 md:px-9">
+    <header class="flex flex-wrap justify-between gap-2 items-center">
+      <h1 class="text-90 font-bold text-2xl">学习专题</h1>
+      <a href={url("/yearbook/")} class="btn-plain rounded-lg px-3 py-2 text-sm gap-1">
+        <Icon name="material-symbols:calendar-month-outline-rounded" />写作年鉴
+      </a>
+    </header>
+    <div class="grid sm:grid-cols-2 gap-4 mt-6">
+      {tracks.map(track=>(
+        <a class="group flex flex-col rounded-2xl p-5 md:p-6 bg-[var(--btn-regular-bg)] hover:bg-[var(--btn-regular-bg-hover)]" href={track.href}>
+          <div class="flex justify-between items-center text-[var(--btn-content)]">
+            <Icon name={track.icon} class="text-3xl" />
+            <span class="font-bold text-sm">{track.chapters.length} 节</span>
+          </div>
+          <h2 class="text-90 text-xl font-bold mt-7 mb-2">{track.name}</h2>
+          <p class="text-75 text-sm leading-6 grow">{track.description}</p>
+          <span class="font-bold text-[var(--btn-content)] text-sm flex items-center mt-6 gap-2">查看目录 <Icon name="material-symbols:arrow-forward-rounded" class="transition group-hover:translate-x-1" /></span>
+        </a>
+      ))}
+    </div>
+  </section>
+</MainGridLayout>

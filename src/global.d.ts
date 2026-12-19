@@ -4,17 +4,19 @@ declare global {
 	interface Window {
 		// type from '@swup/astro' is incorrect
 		swup: AstroIntegration;
-		pagefind: {
-			search: (query: string) => Promise<{
-				results: Array<{
-					data: () => Promise<SearchResult>;
-				}>;
-			}>;
-		};
 	}
 }
 
-interface SearchResult {
+export interface Pagefind {
+	destroy: () => Promise<void>;
+	search: (query: string) => Promise<{ results: SearchHit[] }>;
+}
+
+export interface SearchHit {
+	data: () => Promise<SearchResult>;
+}
+
+export interface SearchResult {
 	url: string;
 	meta: {
 		title: string;

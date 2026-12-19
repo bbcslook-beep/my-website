@@ -4,12 +4,13 @@ published: 2026-10-12
 description: 整理 IPv4 二进制换算、网络位与主机位、常见特殊地址和 DNS 查询过程，弄清 IP、MAC、网关与域名分别解决什么问题。
 tags: [HCIA, 网络, IPv4, 子网掩码, DNS]
 category: '网络学习'
+series: { id: hcia, order: 2 }
 draft: false
 ---
 
 ## 1. IP、MAC 和域名为什么要同时存在
 
-上一篇讲了[交换机与 ARP](/posts/guide/hcia-01-ethernet-arp/)。主机可以通过 ARP 找到邻居的 MAC，但实际访问网站时，输入的往往又是一个域名。
+上一篇讲了[交换机与 ARP](/posts/networklearning/hcia-01-ethernet-arp/)。主机可以通过 ARP 找到邻居的 MAC，但实际访问网站时，输入的往往又是一个域名。
 
 这几个概念解决的是不同层次的问题：
 
@@ -220,4 +221,4 @@ nslookup www.example.com
         → 本地以太网通过 ARP 找 MAC → 发送数据
 ```
 
-下一篇：[子网划分、VLSM 与 CIDR 汇总](/posts/guide/hcia-03-subnetting-cidr/)。
+下一篇：[子网划分、VLSM 与 CIDR 汇总](/posts/networklearning/hcia-03-subnetting-cidr/)。

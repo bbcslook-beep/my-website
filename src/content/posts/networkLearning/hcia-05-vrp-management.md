@@ -4,12 +4,13 @@ published: 2026-10-15
 description: 整理华为 VRP 的用户视图、系统视图、接口配置、AAA 和 VTY，补全隔离实验中的 Telnet 登录步骤，并区分当前配置与保存配置。
 tags: [HCIA, eNSP, 华为, VRP, Telnet, SSH, 运维]
 category: '网络学习'
+series: { id: hcia, order: 5 }
 draft: false
 ---
 
 ## 1. 认识协议之后，还要能管理设备
 
-[上一篇](/posts/guide/hcia-04-tcpip-tcp-mtu/)讲了数据如何封装和传输。这一篇回到设备命令行，整理第二天、第八天和第九天笔记中的管理操作。
+[上一篇](/posts/networklearning/hcia-04-tcpip-tcp-mtu/)讲了数据如何封装和传输。这一篇回到设备命令行，整理第二天、第八天和第九天笔记中的管理操作。
 
 VRP 是华为的通用路由平台。刚开始敲命令时，最容易遇到的问题往往不是命令太长，而是忘了自己正在哪个视图。
 

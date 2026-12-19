@@ -4,6 +4,7 @@ published: 2026-06-02
 description: 整理了 Linux 下的进程查看、前后台调度、优先级调整、信号控制、自定义系统服务以及 systemctl 与 journalctl 的核心管理操作。
 tags: [Linux, 进程管理, systemctl, 运维, bash]
 category: '技术笔记'
+series: { id: linux, order: 7 }
 draft: false
 ---
 

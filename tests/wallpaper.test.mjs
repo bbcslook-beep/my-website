@@ -34,6 +34,7 @@ function createViewer({ reducedMotion = false } = {}) {
 			const classes = new Set();
 			this.classList = {
 				add: (name) => classes.add(name),
+				remove: (name) => classes.delete(name),
 				contains: (name) => classes.has(name),
 				toggle(name, enabled = !classes.has(name)) {
 					if (enabled) classes.add(name);
@@ -41,7 +42,11 @@ function createViewer({ reducedMotion = false } = {}) {
 				},
 			};
 			this.dataset = {};
-			this.style = {};
+			this.style = {
+				setProperty(name, value) {
+					this[name] = value;
+				},
+			};
 			this.children = [];
 			this.listeners = new Map();
 			this.parentElement = null;
@@ -58,6 +63,9 @@ function createViewer({ reducedMotion = false } = {}) {
 			child.remove();
 			child.parentElement = this;
 			this.children.push(child);
+		}
+		replaceChildren() {
+			for (const child of [...this.children]) child.remove();
 		}
 		remove() {
 			const siblings = this.parentElement?.children;
@@ -108,19 +116,30 @@ function createViewer({ reducedMotion = false } = {}) {
 			},
 		},
 	};
+	const window = Object.assign(new Element(), {
+		swup,
+		matchMedia: () => ({ matches: reducedMotion }),
+		dispatchEvent(event) {
+			for (const callback of this.listeners.get(event.type) ?? [])
+				callback(event);
+		},
+	});
 	const context = vm.createContext({
 		document,
 		location,
 		Image,
 		Element,
 		HTMLElement: Element,
-		window: { swup, matchMedia: () => ({ matches: reducedMotion }) },
+		window,
+		CustomEvent,
 	});
 	const emit = (name) => hooks.get(name)?.forEach((callback) => callback());
 	return {
 		requests,
 		animations,
 		hooks,
+		settings: (detail) =>
+			window.dispatchEvent(new CustomEvent("wallpaper:settings", { detail })),
 		document,
 		elements,
 		background: elements["my-custom-bg"],
@@ -135,6 +154,26 @@ function createViewer({ reducedMotion = false } = {}) {
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test("wallpaper lock, manual refresh and data saving respect in-flight loads", async () => {
+	const viewer = createViewer();
+	await showFirstImage(viewer);
+	viewer.settings({ mode: "locked", blur: 8 });
+	viewer.navigate("/series/");
+	assert.equal(viewer.requests.length, 1);
+	assert.equal(viewer.background.style["--wallpaper-blur"], "8px");
+	viewer.settings({ action: "refresh" });
+	viewer.settings({ mode: "off" });
+	viewer.requests[1].decoded.resolve();
+	await settle();
+	viewer.navigate("/yearbook/");
+	assert.equal(viewer.background.children.length, 0);
+	assert.equal(viewer.requests.length, 2);
+	viewer.settings({ mode: "random", url: "https://images.example/cover.jpg" });
+	assert.equal(viewer.requests[2].src, "https://images.example/cover.jpg");
+	viewer.navigate("/");
+	assert.equal(viewer.requests.length, 3);
+});
 
 async function showFirstImage(viewer) {
 	viewer.execute();

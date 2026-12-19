@@ -1,6 +1,7 @@
 import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
 import { z } from "astro/zod";
+import { type SeriesId, seriesInfo } from "./constants/series";
 
 const postsCollection = defineCollection({
 	loader: glob({ pattern: "**/[^_]*.{md,mdx}", base: "./src/content/posts" }),
@@ -14,6 +15,12 @@ const postsCollection = defineCollection({
 		tags: z.array(z.string()).optional().default([]),
 		category: z.string().optional().nullable().default(""),
 		lang: z.string().optional().default(""),
+		series: z
+			.object({
+				id: z.enum(Object.keys(seriesInfo) as [SeriesId, ...SeriesId[]]),
+				order: z.number().int().positive(),
+			})
+			.optional(),
 
 		/* For internal use */
 		prevTitle: z.string().default(""),

@@ -4,6 +4,7 @@ published: 2026-06-11
 description: 记录 Linux 常用网络管理技巧，涵盖 nmcli、ip 命令、底层 NetworkManager 配置文件，以及 DNS 解析与常用网络工具的详细用法。
 tags: [Linux, 网络管理, nmcli, 基础教程, wget, curl]
 category: '技术笔记'
+series: { id: linux, order: 9 }
 draft: false
 ---
 
